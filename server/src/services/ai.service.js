@@ -1,4 +1,5 @@
-const { ClassUser, Meeting, Task, TaskSubmission, Class, AssessmentResult } = require("../models");
+const { ClassUser, Meeting, Task, TaskSubmission, Class, AssessmentResult, Attendance } = require("../models");
+const { Op } = require("sequelize");
 const ROLES = require("../constants/roles");
 const mentorScope = require("./mentorSubstitution.service");
 const provider = require("./aiProvider.service");
@@ -56,6 +57,47 @@ class AiService {
       ? "Review the submitted work against the task criteria before assigning a grade. Identify demonstrated strengths and specific improvements."
       : `Recorded score: ${score}. Review each criterion and explain the evidence supporting the score. Provide specific next steps for improvement.`;
     return draft({ feedback, source: "local-template" });
+  }
+
+  static async insights(id, user, personal = false) {
+    const cls = await Class.findByPk(id);
+    if (!cls) throw new Error("Class not found");
+    await this.scope(cls.id, undefined, user, personal ? [ROLES.MENTEE] : staff);
+    const members = await ClassUser.findAll({
+      where: { ClassId: cls.id, roleInClass: "Mentee", status: "Active", ...(personal ? { UserId: user.id } : {}) },
+      attributes: ["UserId"],
+    });
+    const ids = [...new Set(members.map((m) => m.UserId))];
+    const now = new Date();
+    const [meetings, tasks] = await Promise.all([
+      Meeting.findAll({ where: { ClassId: cls.id, meetingDate: { [Op.lt]: now } }, attributes: ["id"] }),
+      Task.findAll({ where: { ClassId: cls.id, status: "Published", dueDate: { [Op.lte]: now } }, attributes: ["id", "maxScore"] }),
+    ]);
+    const [attendance, submissions] = await Promise.all([
+      Attendance.findAll({ where: { MeetingId: meetings.map((m) => m.id), UserId: ids }, attributes: ["MeetingId", "UserId", "status"] }),
+      TaskSubmission.findAll({ where: { TaskId: tasks.map((t) => t.id), UserId: ids }, include: [AssessmentResult], order: [["id", "DESC"]] }),
+    ]);
+    const latest = new Map();
+    for (const s of submissions) {
+      const key = `${s.UserId}:${s.TaskId}`;
+      if (!latest.has(key)) latest.set(key, s);
+    }
+    const present = new Set(attendance.filter((a) => ["Present", "Late"].includes(a.status)).map((a) => `${a.UserId}:${a.MeetingId}`)).size;
+    const scores = [...latest.values()].filter((s) => ["Graded", "Reviewed"].includes(s.status))
+      .map((s) => s.AssessmentResult?.finalScore ?? s.score).filter((s) => s != null).map(Number);
+    const percent = (n, d) => d ? Math.round(n / d * 1000) / 10 : null;
+    const metrics = {
+      attendance: percent(present, meetings.length * ids.length),
+      taskCompletion: percent(latest.size, tasks.length * ids.length),
+      averageScore: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length * 10) / 10 : null,
+      gradedCount: scores.length,
+    };
+    const recommendations = [];
+    if (metrics.attendance !== null && metrics.attendance < 80) recommendations.push(personal ? "Prioritize attending upcoming meetings." : "Review attendance barriers with mentees.");
+    if (metrics.taskCompletion !== null && metrics.taskCompletion < 80) recommendations.push(personal ? "Complete outstanding tasks and ask for support." : "Follow up on outstanding submissions.");
+    if (metrics.gradedCount) recommendations.push(personal ? "Review published feedback and practice weaker criteria." : "Review published grades and identify criteria needing reinforcement.");
+    if (!recommendations.length) recommendations.push("Review progress when more academic evidence is available.");
+    return { source: "local-analysis", metrics, recommendations };
   }
 }
 
