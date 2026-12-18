@@ -31,6 +31,8 @@ const auditLogRoutes = require("./auditLog");
 const userActivityRoutes = require("./userActivity");
 const reportsRoutes = require("./reports");
 const calendarRoutes = require("./calendar");
+const courseBlueprintRoutes = require("./courseBlueprint");
+const aiRoutes = require("./ai");
 
 const { authentication } = require("../middlewares");
 
@@ -64,6 +66,8 @@ router.use("/mentees", menteeRoutes);
  * Learning Management
  */
 router.use("/classes", classRoutes);
+router.use("/course-blueprints", courseBlueprintRoutes);
+router.use("/ai", aiRoutes);
 
 /**
  * Nested Meeting Routes

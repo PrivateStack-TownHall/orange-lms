@@ -29,6 +29,13 @@ module.exports = {
     delete: [ROLES.OWNER, ROLES.ADMIN],
   },
 
+  courseBlueprint: {
+    read: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR],
+    create: [ROLES.OWNER, ROLES.ADMIN],
+    update: [ROLES.OWNER, ROLES.ADMIN],
+    delete: [ROLES.OWNER, ROLES.ADMIN],
+  },
+
   meeting: {
     read: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE],
     create: [ROLES.OWNER, ROLES.ADMIN],
@@ -98,9 +105,9 @@ module.exports = {
   // Tambahan V4
   notification: {
     // Every role reads/manages only their own notifications (enforced in service)
-    read: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE],
-    update: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE],
-    delete: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE],
+    read: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE, ROLES.REVIEWER],
+    update: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE, ROLES.REVIEWER],
+    delete: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE, ROLES.REVIEWER],
   },
 
   auditLog: {

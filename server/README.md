@@ -53,6 +53,69 @@ using `PORT=5000` and exposes endpoints below `/api`.
 
 Production uses `DATABASE_URL` with PostgreSQL SSL, suitable for Supabase.
 
+## V5 automatic reminders
+
+Apply the migration before enabling reminders. They use the existing notification
+API, so no new endpoint or frontend integration is required.
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `REMINDER_ENABLED` | `false` | Enable the in-process scheduler. |
+| `REMINDER_INTERVAL_MINUTES` | `15` | Polling interval (1-1440 minutes). |
+| `REMINDER_UTC_OFFSET_MINUTES` | `420` | Meeting wall-clock offset from UTC (WIB/UTC+7). |
+
+Active classes receive reminders 24 hours before meetings and published task
+deadlines. Deadline reminders go only to active mentees without submissions.
+Pending published-task submissions older than 48 hours notify the assigned
+mentor, active scoped substitute mentors, and active reviewers.
+Delivery is recorded separately from notifications in the same database
+transaction; repeated runs and notification deletion do not resend the same
+event to the same user. Rescheduled meetings or deadlines have new event keys.
+
+For an always-on API, enable the scheduler. For a sleeping API, configure an
+external scheduled worker with the same database credentials and run
+`npm run reminders:run` (set `NODE_ENV=production` for production).
+The one-shot command runs independently of `REMINDER_ENABLED`.
+Meeting dates are interpreted as UTC calendar dates plus local startHour;
+task dueDate values are interpreted as stored timestamps.
+### Environment selection
+
+| Command | Environment files (highest priority first) |
+| --- | --- |
+| `npm run dev` / `npm run start:dev` | `.env.development`, `.env` |
+| `npm run dev:local` | `.env.local`, `.env.development`, `.env` |
+| `npm test` | `.env.test` |
+| `npm start` | `.env.production` |
+
+Environment variables supplied by the shell or hosting provider override files.
+Development inherits missing keys from the existing `.env`; test and production
+never fall back to development credentials. Set AI credentials in the selected
+environment file or in the hosting environment. Empty values take precedence
+over fallback values. Keep all actual environment files private.
+
+Database scripts use development by default. Use `db:create:test`,
+`db:migrate:test`, and `db:seed:test` for the test database;
+`db:migrate:local` for local overrides or `db:migrate:prod` for production.
+
+## V5 AI assistance
+
+AI task and rubric drafts use the OpenAI Responses API. Set
+`AI_ENABLED=true`, `AI_MODEL` to a model available in your project, and
+`OPENAI_API_KEY` on the server only. It is disabled by default.
+
+The two generation endpoints require a public topic (maximum 500 characters)
+and explicit confirmation of external processing. Never include student data,
+private course material or credentials. No stored LMS data is sent to the provider.
+Feedback drafts and performance/recommendations use local templates and rules,
+not an external model. Results are advisory and never persisted automatically.
+
+All routes require a bearer token and resource-level authorization. See
+`/api/docs` for request and response schemas. Provider calls have a 30-second
+timeout, 2,000 output-token limit and per-process limits of five requests per
+user and 30 total per minute. Configure provider-side spending limits as well.
+Disabled/unconfigured generation returns 503, failures return 502, and rate
+limits return 429. No database migration is required.
+
 ## Commands
 
 | Command | Purpose |
