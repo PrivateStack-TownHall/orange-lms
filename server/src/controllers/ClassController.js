@@ -2,9 +2,19 @@ const {
   classService,
   classUserService,
   mentorSubstitutionService,
+  gradingMatrixService,
 } = require("../services");
 
 class ClassController {
+  static async getGradingMatrix(req, res, next) {
+    try {
+      const matrix = await gradingMatrixService.findByClass(req.params.id, req.user);
+      res.json(matrix);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async getAll(req, res, next) {
     try {
       const classes = await classService.getAll(req.user);
