@@ -53,6 +53,25 @@ using `PORT=5000` and exposes endpoints below `/api`.
 
 Production uses `DATABASE_URL` with PostgreSQL SSL, suitable for Supabase.
 
+## V5 AI assistance
+
+AI task and rubric drafts use the OpenAI Responses API. Set
+`AI_ENABLED=true`, `AI_MODEL` to a model available in your project, and
+`OPENAI_API_KEY` on the server only. It is disabled by default.
+
+The two generation endpoints require a public topic (maximum 500 characters)
+and explicit confirmation of external processing. Never include student data,
+private course material or credentials. No stored LMS data is sent to the provider.
+Feedback drafts and performance/recommendations use local templates and rules,
+not an external model. Results are advisory and never persisted automatically.
+
+All routes require a bearer token and resource-level authorization. See
+`/api/docs` for request and response schemas. Provider calls have a 30-second
+timeout, 2,000 output-token limit and per-process limits of five requests per
+user and 30 total per minute. Configure provider-side spending limits as well.
+Disabled/unconfigured generation returns 503, failures return 502, and rate
+limits return 429. No database migration is required.
+
 ## Commands
 
 | Command | Purpose |
