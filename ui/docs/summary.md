@@ -1,7 +1,7 @@
-# Orange LMS UI V4 Summary
+# Orange LMS UI V5 Summary
 
-The frontend supports four roles: Owner, Admin, Mentor, and Mentee. It consumes
-the REST API in `../server` and uses shared components, route guards, and API
+The frontend includes Owner, Admin, Mentor, Mentee and Reviewer role definitions. It consumes
+the REST API in `../../server` and uses shared components, route guards, and API
 services to keep modules consistent.
 
 ## Version ownership
@@ -12,9 +12,7 @@ services to keep modules consistent.
 | V2 | Learning management | Classes, meetings, tasks, notes, and materials. |
 | V3 | Assessment engine | Task submission, attendance, criteria, assessment results, scores, and history classes. |
 | V4 | Delivery and operations | Cloudinary upload flows, certificates, assessment completion screens, calendar, notifications, audit/activity screens, reports, contract alignment, and performance improvements. |
-
-V4 is cumulative: it includes V1–V3 functionality. Calendar is delivered
-through the `v4-calendar-*` branch line; Dashboard Analytics begins V5.
+| V5 | Academic operations | Dashboard Analytics and Reviewer access configuration; remaining feature screens and redesign are pending. |
 
 | Layer | Location | Purpose |
 | --- | --- | --- |
@@ -41,14 +39,12 @@ npm run build
 npm run lint
 ```
 
-The current production build succeeds. Lint findings should be addressed
-separately because they span existing page and component code.
+Run these checks from the UI directory before a release.
 
 ## Performance
 
 The initial bundle is split into cacheable React, UI, and chart vendor chunks.
 Dashboards load by role, while reports plus classes, meetings, tasks, notes,
-materials, profile, and settings load only when their route is opened. The
-production entry bundle is now 403 kB before gzip. `useMemo` and `useCallback`
+materials, profile, and settings load only when their route is opened. `useMemo` and `useCallback`
 are used for stable derived layout values and callbacks, not as a blanket
 optimization.

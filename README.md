@@ -1,7 +1,7 @@
 # Orange LMS
 
 Orange LMS is a role-based learning management system for Owners, Admins,
-Mentors, and Mentees. The repository contains a React frontend and an Express
+Mentors, Mentees, and Reviewers. The repository contains a React frontend and an Express
 API backed by PostgreSQL through Sequelize.
 
 ## Product versions
@@ -14,10 +14,8 @@ individual repository folder or package version.
 | V1 | Stable | Authentication, authorization, users, profiles, role-based dashboard shell, settings, and Not Found handling. |
 | V2 | Stable | Learning management: classes, enrollment, meetings, tasks, notes, and materials. |
 | V3 | Stable | Assessment engine: submissions, criteria, criterion scores, assessment results, attendance, and class history. |
-| V4 | Current | Cloudinary uploads, certificate generation, completed assessment screens, calendar scheduling, notifications, audit logs, user activity, reports, consistent API responses, and automated API contract tests. |
-
-Calendar is delivered through the `v4-calendar-*` branch line. Dashboard
-Analytics starts the V5 roadmap.
+| V4 | Stable | Cloudinary uploads, certificate generation, completed assessment screens, calendar scheduling, notifications, audit logs, user activity, reports, consistent API responses, and automated API contract tests. |
+| V5 | In progress | Reviewer access, scoped analytics, Course Blueprint and batch generation, mentor substitutions, grading matrix, reminders, and AI assistance. UI integration and redesign remain in progress. |
 
 ## Repository layout
 
@@ -27,6 +25,7 @@ Analytics starts the V5 roadmap.
 | `server/` | REST API, authorization, business logic, migrations, seeders, and Cloudinary upload integration. |
 | `ui/` | React/Vite application, route guards, Redux state, API services, and reusable UI components. |
 | `server/docs/` | Backend [documentation index](server/docs/README.md), architecture, business-flow, RBAC, API-contract, and database-schema references. |
+| `ui/docs/` | Frontend summary and changelog. |
 
 ## Modules
 
@@ -36,6 +35,7 @@ Analytics starts the V5 roadmap.
 | Learning | V2 | Classes, enrollment, meetings, tasks, notes, and materials. |
 | Assessment | V3 | Task submissions, attendance, task criteria, assessment results, submission criteria scores, and class history. |
 | Delivery and operations | V4 | Cloudinary uploads, certificates, calendar scheduling, notifications, audit logs, user activities, reports, response contract, and API tests. |
+| Academic operations | V5 | Reviewer, Analytics, Blueprint, substitute mentor, grading matrix, reminders and AI-assisted drafts. |
 
 ## Roles
 
@@ -45,6 +45,7 @@ Analytics starts the V5 roadmap.
 | Admin | User and learning-program administration. |
 | Mentor | Delivery of learning content, attendance, and assessment. |
 | Mentee | Participation, resource access, task submission, and grade access. |
+| Reviewer | Assigned-class submission assessment and grading. |
 
 ## Local development
 
@@ -56,5 +57,5 @@ Analytics starts the V5 roadmap.
 
 | Area | Documents |
 | --- | --- |
-| Server | [Guide](server/README.md), [changelog](server/CHANGELOG.md), [documentation index](server/docs/README.md), [core system](server/docs/CORESYSTEM.md), [business flow](server/docs/BUSINESSFLOW.md), [RBAC](server/docs/RBAC.md), [API contract](server/docs/APICONTRACT.md), and [database schema](server/docs/DATABASESCHEME.md). |
-| UI | [Guide](ui/README.md), [summary](ui/Summary.md), and [changelog](ui/CHANGELOG.md). |
+| Server | [Guide](server/README.md), [documentation index](server/docs/README.md), [changelog](server/docs/CHANGELOG.md). |
+| UI | [Guide](ui/README.md), [summary](ui/docs/summary.md), and [changelog](ui/docs/CHANGELOG.md). |

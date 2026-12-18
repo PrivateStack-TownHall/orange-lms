@@ -2,6 +2,12 @@
 
 All notable UI changes are documented here by product version.
 
+## V5 - Analytics and Academic Operations
+
+- Added role-scoped interactive analytics dashboard and Reviewer access constants.
+- Dedicated interfaces for Blueprint, mentor substitutions, grading matrix and AI assistance remain pending.
+- UI/UX redesign remains a separate V5 workstream.
+
 ## V4 - Delivery and Operations
 
 - Added upload and certificate-management experiences.

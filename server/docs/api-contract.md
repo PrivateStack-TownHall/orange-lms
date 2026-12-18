@@ -1,10 +1,10 @@
 # API Contract
 
-> V4 reference. The response contract applies to every V1–V4 API route.
+> V5 reference. The response contract applies to every V1–V5 API route.
 
 Base URL: `/api`
 
-`/api/auth` is public. All other route groups require a bearer token.
+Registration and login are public. Current-user and logout operations require a bearer token, as do the learning and operational routes.
 
 ## Response contract
 
@@ -21,7 +21,7 @@ Every endpoint returns the same top-level structure.
 Failed requests return `success: false` and `data: null`. Validation failures
 also include an `errors` array. The frontend Axios client unwraps successful
 `data` automatically, preserving the existing service and page APIs. This
-contract was standardized in V4 and applies to V1–V4 routes.
+contract was standardized in V4 and applies to V1–V5 routes.
 
 ## Interactive reference
 
@@ -45,6 +45,16 @@ fields where the endpoint accepts a Cloudinary-backed file.
 | `/history-classes` | V3 | Archiving and restoring completed classes. |
 | `/history-classes/:id/certificate` | V4 | Generate and store a completion certificate. |
 | `/notifications`, `/audit-logs`, `/user-activities`, `/reports` | V4 | Operational monitoring and communication. |
+| `/calendar/events` | V4 | Calendar event aggregation. |
+| `/reports/dashboard` | V5 | Scoped dashboard analytics and filters. |
+| `/course-blueprints`, `/classes/from-blueprint` | V5 | Curriculum templates and batch generation. |
+| `/classes/:id/mentor-substitutions`, `/classes/:id/assign-reviewer` | V5 | Scoped academic assignments. |
+| `/classes/:id/grading-matrix` | V5 | Submission and grade overview. |
+| `/ai/meetings/:id/task-draft`, `/ai/tasks/:id/rubric-draft` | V5 | Confirmed public-topic AI drafts. |
+| `/ai/submissions/:id/feedback-draft`, `/ai/classes/:id/performance`, `/ai/classes/:id/recommendations` | V5 | Local feedback and learning insights. |
+
+Automatic reminders use the existing notification endpoints. AI generation
+can return 429 (rate limit), 502 (provider failure) or 503 (disabled/unconfigured).
 
 ## Upload requests
 

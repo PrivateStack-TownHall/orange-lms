@@ -12,9 +12,7 @@ and Cloudinary-backed uploads.
 | V2 | Classes, class membership, meetings, tasks, notes, and materials. |
 | V3 | Task submissions, attendance, rubrics, assessment results, criterion scores, and class history. |
 | V4 | Cloudinary upload processing, certificate generation, calendar event aggregation, notifications, audit and activity records, reports, response-contract normalization, and Jest/Supertest coverage. |
-
-Calendar is delivered through the `v4-calendar-*` branch line. Dashboard
-Analytics begins the V5 roadmap.
+| V5 | Reviewer, scoped analytics, Course Blueprint, batch generation, mentor substitutions, grading matrix, automatic reminders, and AI assistance. |
 
 ## Architecture
 
@@ -38,6 +36,7 @@ Routes -> Controllers -> Services -> Models -> PostgreSQL
 | Learning | V2 | Classes, class users, meetings, tasks, notes, and materials. |
 | Assessment | V3 | Task submissions, attendance, criteria, assessment results, submission scores, and class history. |
 | Delivery and operations | V4 | Cloudinary upload middleware, certificate generation, calendar event aggregation, notifications, audit logs, user activities, reports, and API tests. |
+| Academic operations | V5 | Curriculum templates, scoped assignments, grading matrix, reminders and AI drafts. |
 
 ## Local setup
 
@@ -78,7 +77,8 @@ external scheduled worker with the same database credentials and run
 The one-shot command runs independently of `REMINDER_ENABLED`.
 Meeting dates are interpreted as UTC calendar dates plus local startHour;
 task dueDate values are interpreted as stored timestamps.
-### Environment selection
+
+## Environment selection
 
 | Command | Environment files (highest priority first) |
 | --- | --- |
@@ -153,9 +153,12 @@ operations require a token from `/api/auth/login`; in Swagger, click
 
 ## Testing
 
-The test suite uses Jest and Supertest to verify the API response contract
-without requiring a running PostgreSQL instance. It covers the health check,
-unauthenticated protected routes, and unknown routes.
+The Jest/Supertest suite checks the response contract, route registration,
+authorization, grading matrix, reminders, AI output validation and environment
+selection without requiring a running PostgreSQL instance. Run `npm test`
+or `npm run test:coverage`.
 
 See the [server documentation index](docs/README.md) for the API contract,
 RBAC matrix, business flow, and schema reference.
+
+See also [changelog](docs/CHANGELOG.md) and [schema reference](docs/schema-reference.md).

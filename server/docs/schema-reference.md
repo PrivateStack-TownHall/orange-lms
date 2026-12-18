@@ -1,13 +1,12 @@
-# Orange LMS V4 Schema Reference
+# Orange LMS V5 Schema Reference
 
 This document is a quick reference for the Sequelize models and migrations in
-`src/`. Existing schema changes must be created as migrations; model generator
+`../src/`. Existing schema changes must be created as migrations; model generator
 commands are not used to modify the running database.
 
 ## Version ownership
 
-The V4 schema is cumulative: it contains the tables introduced across the
-product's earlier stages and the operational tables completed in V4.
+The V5 schema is cumulative and preserves the earlier product stages.
 
 | Version | Schema scope |
 | --- | --- |
@@ -15,6 +14,7 @@ product's earlier stages and the operational tables completed in V4.
 | V2 | `Class`, `ClassUser`, `Meeting`, `Task`, `Note`, and `Material`. |
 | V3 | `TaskSubmission`, `Attendance`, `TaskCriteria`, `AssessmentResult`, `SubmissionCriteriaScore`, and `HistoryClass`. |
 | V4 | `Notification`, `AuditLog`, `UserActivity`, and URL fields used by Cloudinary uploads and generated certificates. |
+| V5 | `CourseBlueprint`, `BlueprintMeeting`, `BlueprintMaterial`, `BlueprintTask`, `MentorSubstitution`, `ReminderDelivery`. |
 
 | Group | Models |
 | --- | --- |
@@ -23,6 +23,7 @@ product's earlier stages and the operational tables completed in V4.
 | Learning content | Task, TaskSubmission, Note, Material |
 | Assessment | Attendance, TaskCriteria, AssessmentResult, SubmissionCriteriaScore, HistoryClass |
 | Operations | Notification, AuditLog, UserActivity |
+| Curriculum and automation | CourseBlueprint, BlueprintMeeting, BlueprintMaterial, BlueprintTask, MentorSubstitution, ReminderDelivery |
 
 ## Relationship map
 
@@ -35,6 +36,9 @@ product's earlier stages and the operational tables completed in V4.
 | Task | has many | TaskSubmission and TaskCriteria |
 | TaskSubmission | has one | AssessmentResult |
 | AssessmentResult | has many | SubmissionCriteriaScore |
+| CourseBlueprint | has many | BlueprintMeeting and generated Class batches |
+| BlueprintMeeting | has many | BlueprintMaterial and BlueprintTask |
+| Class | has many | MentorSubstitution (optional Meeting scope) |
 
 ## URL fields
 
