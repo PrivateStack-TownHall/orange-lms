@@ -53,6 +53,25 @@ using `PORT=5000` and exposes endpoints below `/api`.
 
 Production uses `DATABASE_URL` with PostgreSQL SSL, suitable for Supabase.
 
+### Environment selection
+
+| Command | Environment files (highest priority first) |
+| --- | --- |
+| `npm run dev` / `npm run start:dev` | `.env.development`, `.env` |
+| `npm run dev:local` | `.env.local`, `.env.development`, `.env` |
+| `npm test` | `.env.test` |
+| `npm start` | `.env.production` |
+
+Environment variables supplied by the shell or hosting provider override files.
+Development inherits missing keys from the existing `.env`; test and production
+never fall back to development credentials. Set AI credentials in the selected
+environment file or in the hosting environment. Empty values take precedence
+over fallback values. Keep all actual environment files private.
+
+Database scripts use development by default. Use `db:create:test`,
+`db:migrate:test`, and `db:seed:test` for the test database;
+`db:migrate:local` for local overrides or `db:migrate:prod` for production.
+
 ## V5 AI assistance
 
 AI task and rubric drafts use the OpenAI Responses API. Set
