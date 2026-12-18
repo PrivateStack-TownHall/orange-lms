@@ -16,6 +16,12 @@ router.post(
 
 router.get("/:id", authorization("class", "read"), ClassController.getById);
 
+router.get(
+  "/:id/grading-matrix",
+  authorization("task", "review"),
+  ClassController.getGradingMatrix,
+);
+
 router.put("/:id", authorization("class", "update"), ClassController.update);
 
 router.delete("/:id", authorization("class", "delete"), ClassController.delete);

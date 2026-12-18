@@ -7,7 +7,6 @@ const {
   TaskSubmission,
   AssessmentResult,
   Attendance,
-  ClassUser,
 } = require("../models");
 
 const ROLES = require("../constants/roles");
@@ -17,11 +16,32 @@ const pct = (part, total) => (total > 0 ? Number(((part / total) * 100).toFixed(
 const round1 = (n) => Number((n || 0).toFixed(1));
 
 const PRESENT_ATTENDANCE_STATUSES = new Set(["Present", "Late"]);
+const REVIEWED_STATUSES = new Set(["Graded", "Reviewed"]);
+const PENDING_STATUSES = new Set(["Submitted", "Under Review"]);
+
+const publishedScores = (submissions) => submissions
+  .filter((s) => REVIEWED_STATUSES.has(s.status))
+  .map((s) => s.AssessmentResult?.finalScore ?? s.score)
+  .filter((score) => score != null)
+  .map(Number);
+
+const groupBy = (items, keyFor) => {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyFor(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+};
 
 const toDate = (value, label) => {
   if (!value) return undefined;
 
   const parsed = new Date(value);
+  if (label === "endDate" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    parsed.setUTCHours(23, 59, 59, 999);
+  }
   if (Number.isNaN(parsed.getTime())) {
     throw new Error(`Invalid ${label}`);
   }
@@ -63,24 +83,27 @@ class ReportsService {
 
     const classes = await Class.findAll({
       where: classWhere,
+      attributes: ["id", "name", "status", "MentorId"],
       include: [
         { model: User, as: "mentor", attributes: ["id", "name"] },
         {
           model: User,
           as: "mentees",
-          attributes: ["id", "name", "email"],
+          attributes: ["id", "name"],
           through: {
-            attributes: ["progressPercentage", "status"],
+            attributes: ["progressPercentage"],
             where: { roleInClass: "Mentee" },
           },
         },
         {
           model: Meeting,
           as: "meetings",
+          separate: true,
+          attributes: ["id", "ClassId"],
           required: false,
           ...(dateWhere ? { where: { meetingDate: dateWhere } } : {}),
         },
-        { model: Task, as: "tasks" },
+        { model: Task, as: "tasks", separate: true, attributes: ["id", "ClassId"] },
       ],
     });
 
@@ -92,32 +115,48 @@ class ReportsService {
     );
     if (currentUser?.role === ROLES.MENTOR) scopedUserIds.add(currentUser.id);
 
-    const [users, submissions, attendances] = await Promise.all([
+    const [users, attempts, attendances] = await Promise.all([
       User.findAll({
-        attributes: ["id", "name", "role", "createdAt"],
-        ...(currentUser?.role === ROLES.MENTOR
+        attributes: ["id", "role", "createdAt"],
+        ...(Object.keys(classWhere).length
           ? { where: { id: [...scopedUserIds] } }
           : {}),
       }),
-      TaskSubmission.findAll({
+      classIds.length ? TaskSubmission.findAll({
+        attributes: ["id", "UserId", "TaskId", "submittedAt", "status", "score"],
         include: [
-          { model: Task, where: classIds.length ? { ClassId: classIds } : undefined },
-          { model: User, attributes: ["id", "name"] },
-          { model: AssessmentResult },
+          { model: Task, required: true, attributes: ["id", "ClassId", "dueDate"], where: { ClassId: classIds } },
+          { model: AssessmentResult, attributes: ["finalScore"] },
         ],
         where: dateWhere ? { submittedAt: dateWhere } : undefined,
-      }),
-      Attendance.findAll({
+      }) : [],
+      classIds.length ? Attendance.findAll({
         include: [
           {
             model: Meeting,
-            where: classIds.length ? { ClassId: classIds } : undefined,
+            required: true,
+            attributes: ["id", "ClassId"],
+            where: { ClassId: classIds },
           },
-          { model: User, attributes: ["id", "name"] },
         ],
         where: dateWhere ? { createdAt: dateWhere } : undefined,
-      }),
+      }) : [],
     ]);
+
+    const rosterByClass = new Map(classes.map((c) => [c.id, new Set((c.mentees || []).map((m) => m.id))]));
+    // Match Grading Matrix: within the reporting period, one slot uses its highest attempt ID.
+    const latestBySlot = new Map();
+    for (const attempt of attempts) {
+      if (!rosterByClass.get(attempt.Task.ClassId)?.has(attempt.UserId)) continue;
+      const key = `${attempt.TaskId}:${attempt.UserId}`;
+      const previous = latestBySlot.get(key);
+      if (!previous || attempt.id > previous.id) latestBySlot.set(key, attempt);
+    }
+    const submissions = [...latestBySlot.values()];
+    const attendanceByClass = groupBy(attendances, (a) => a.Meeting?.ClassId);
+    const submissionsByClass = groupBy(submissions, (s) => s.Task?.ClassId);
+    const attendanceByMember = groupBy(attendances, (a) => `${a.Meeting?.ClassId}:${a.UserId}`);
+    const submissionsByMember = groupBy(submissions, (s) => `${s.Task?.ClassId}:${s.UserId}`);
 
     /* ---------------- Top Stat Cards ---------------- */
 
@@ -137,16 +176,13 @@ class ReportsService {
     ).length;
     const avgAttendance = pct(presentLike, attendances.length);
 
-    const scoredResults = submissions
-      .map((s) => s.AssessmentResult?.finalScore)
-      .filter((s) => s !== undefined && s !== null)
-      .map(Number);
+    const scoredResults = publishedScores(submissions);
 
     const avgAssessmentScore = round1(
       scoredResults.reduce((a, b) => a + b, 0) / (scoredResults.length || 1),
     );
 
-    const activeMentors = new Set(classes.map((c) => c.MentorId)).size;
+    const activeMentors = new Set(classes.map((c) => c.MentorId).filter(Boolean)).size;
 
     const stats = {
       totalUsers,
@@ -161,25 +197,18 @@ class ReportsService {
     /* ---------------- Class Performance ---------------- */
 
     const classPerformance = classes.map((c) => {
-      const classAttendances = attendances.filter(
-        (a) => a.Meeting?.ClassId === c.id,
-      );
+      const classAttendances = attendanceByClass.get(c.id) || [];
       const classAttendanceRate = pct(
         classAttendances.filter((a) => PRESENT_ATTENDANCE_STATUSES.has(a.status)).length,
         classAttendances.length,
       );
 
       const classTasks = c.tasks || [];
-      const classSubmissions = submissions.filter((s) =>
-        classTasks.some((t) => t.id === s.TaskId),
-      );
+      const classSubmissions = submissionsByClass.get(c.id) || [];
       const classTaskSlots = classTasks.length * (c.mentees?.length || 0);
       const classTaskRate = pct(classSubmissions.length, classTaskSlots);
 
-      const classScores = classSubmissions
-        .map((s) => s.AssessmentResult?.finalScore)
-        .filter((s) => s !== undefined && s !== null)
-        .map(Number);
+      const classScores = publishedScores(classSubmissions);
       const classAvgScore = round1(
         classScores.reduce((a, b) => a + b, 0) / (classScores.length || 1),
       );
@@ -219,11 +248,12 @@ class ReportsService {
 
     /* ---------------- Task & Assessment Summary ---------------- */
 
+    const pendingSubmissions = submissions.filter((s) => PENDING_STATUSES.has(s.status));
     const taskStatistics = {
       total: totalTaskSlots,
       submitted: submissions.length,
-      pending: submissions.filter((s) => s.status === "Submitted").length,
-      reviewed: submissions.filter((s) => s.status === "Reviewed").length,
+      pending: pendingSubmissions.length,
+      reviewed: submissions.filter((s) => REVIEWED_STATUSES.has(s.status)).length,
       overdue: submissions.filter(
         (s) => s.Task?.dueDate && new Date(s.submittedAt) > new Date(s.Task.dueDate),
       ).length,
@@ -231,23 +261,23 @@ class ReportsService {
 
     const assessmentOverview = {
       averageScore: avgAssessmentScore,
-      highestScore: scoredResults.length ? Math.max(...scoredResults) : 0,
-      lowestScore: scoredResults.length ? Math.min(...scoredResults) : 0,
+      highestScore: scoredResults.length ? scoredResults.reduce((a, b) => Math.max(a, b)) : 0,
+      lowestScore: scoredResults.length ? scoredResults.reduce((a, b) => Math.min(a, b)) : 0,
       passRate: pct(scoredResults.filter((s) => s >= 70).length, scoredResults.length),
     };
 
     /* ---------------- Score Distribution ---------------- */
 
     const bands = [
-      { label: "90 - 100", min: 90, max: 100 },
-      { label: "80 - 89", min: 80, max: 89 },
-      { label: "70 - 79", min: 70, max: 79 },
-      { label: "60 - 69", min: 60, max: 69 },
-      { label: "< 60", min: 0, max: 59 },
+      { label: "90 - 100", min: 90, max: 101 },
+      { label: "80 - 89", min: 80, max: 90 },
+      { label: "70 - 79", min: 70, max: 80 },
+      { label: "60 - 69", min: 60, max: 70 },
+      { label: "< 60", min: 0, max: 60 },
     ];
 
     const scoreDistribution = bands.map((b) => {
-      const count = scoredResults.filter((s) => s >= b.min && s <= b.max).length;
+      const count = scoredResults.filter((s) => s >= b.min && s < b.max && s <= 100).length;
       return {
         range: b.label,
         count,
@@ -279,7 +309,7 @@ class ReportsService {
       entry.meetings += c.meetings?.length || 0;
       entry.tasks += c.tasks?.length || 0;
 
-      const classAttendances = attendances.filter((a) => a.Meeting?.ClassId === c.id);
+      const classAttendances = attendanceByClass.get(c.id) || [];
       entry.attendanceSum += classAttendances.filter((a) =>
         PRESENT_ATTENDANCE_STATUSES.has(a.status),
       ).length;
@@ -308,28 +338,25 @@ class ReportsService {
 
     classes.forEach((c) => {
       (c.mentees || []).forEach((m) => {
-        const classAttendances = attendances.filter(
-          (a) => a.Meeting?.ClassId === c.id && a.UserId === m.id,
-        );
+        const classAttendances = attendanceByMember.get(`${c.id}:${m.id}`) || [];
         const attendanceRate = pct(
           classAttendances.filter((a) => PRESENT_ATTENDANCE_STATUSES.has(a.status)).length,
           classAttendances.length,
         );
 
-        const menteeSubmissions = submissions.filter(
-          (s) => s.UserId === m.id && (c.tasks || []).some((t) => t.id === s.TaskId),
-        );
+        const menteeSubmissions = submissionsByMember.get(`${c.id}:${m.id}`) || [];
         const taskRate = pct(menteeSubmissions.length, c.tasks?.length || 0);
 
-        const menteeScoreValues = menteeSubmissions
-          .map((s) => s.AssessmentResult?.finalScore)
-          .filter((s) => s !== undefined && s !== null)
-          .map(Number);
+        const menteeScoreValues = publishedScores(menteeSubmissions);
         const avgScore = round1(
           menteeScoreValues.reduce((a, b) => a + b, 0) / (menteeScoreValues.length || 1),
         );
 
+        // Keep one row per mentee, representing the class most in need of attention.
+        const previous = menteeScores.get(m.id);
+        if (previous && (previous.score < avgScore || (previous.score === avgScore && previous.classId <= c.id))) return;
         menteeScores.set(m.id, {
+          classId: c.id,
           id: m.id,
           name: m.name,
           class: c.name,
@@ -340,7 +367,7 @@ class ReportsService {
       });
     });
 
-    const menteeList = [...menteeScores.values()].map((m) => {
+    const menteeList = [...menteeScores.values()].map(({ classId, ...m }) => {
       let statusLabel = "On Track";
       if (m.score >= 85) statusLabel = "Excellent";
       else if (m.score < 50) statusLabel = "At Risk";
@@ -398,11 +425,10 @@ class ReportsService {
       });
     }
 
-    const pendingOverThreshold = submissions.filter((s) => s.status === "Submitted");
-    if (pendingOverThreshold.length > 0) {
+    if (pendingSubmissions.length > 0) {
       needsAttentionAlerts.push({
         type: "warning",
-        message: `${pendingOverThreshold.length} mentees have pending tasks`,
+        message: `${new Set(pendingSubmissions.map((s) => s.UserId)).size} mentees have pending tasks`,
         detail: "Follow up with mentees.",
       });
     }

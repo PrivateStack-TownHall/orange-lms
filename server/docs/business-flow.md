@@ -1,15 +1,14 @@
 # Business Flow
 
-> V4 reference. This document describes the end-to-end lifecycle across the
-> V1 core, V2 learning, V3 assessment, and V4 delivery/operations stages.
+> V5 reference covering the cumulative academic lifecycle.
 
 ## Learning lifecycle
 
 1. An Owner or Admin creates users and classes.
 2. An Owner or Admin assigns a Mentor and enrolls Mentees through `ClassUser`.
-3. A Mentor creates meetings, then provides notes, materials, and tasks.
+3. An Owner or Admin creates meetings; a Mentor provides notes, materials, and tasks.
 4. A Mentee accesses class resources and submits a task as a link or uploaded file.
-5. A Mentor reviews submissions, records feedback and score, and can add rubric scores.
+5. A Mentor or assigned Reviewer reviews submissions and records feedback, grades and rubric scores.
 6. Attendance is recorded per meeting.
 7. Completed classes can be archived to `HistoryClass`.
 8. An authorized user can generate a certificate; its Cloudinary URL is stored
@@ -22,6 +21,15 @@
 | Learning or administrative action | Audit log and user activity tracking. |
 | User-facing alert | Notification module. |
 | Owner-level oversight | Reports module. |
+| Upcoming Meeting, unsubmitted Task deadline or pending assessment | Reminder scheduler and Notification module. |
+
+## V5 academic workflows
+
+- Publish a Course Blueprint containing BlueprintMeetings, materials and tasks.
+- Generate a Class with recurring Meeting dates, cloned Tasks and Materials.
+- Assign a substitute Mentor for the Class or an individual Meeting without replacing the primary Mentor.
+- Review submissions through the grading matrix and existing grading endpoints.
+- Generate task/rubric drafts using confirmed public topics; approve and save manually. Local feedback and learning insights do not send academic data to the provider.
 
 ## Version context
 

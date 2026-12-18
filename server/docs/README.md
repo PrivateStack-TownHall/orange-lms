@@ -1,16 +1,17 @@
 # Orange LMS Server Documentation
 
-This directory contains the technical reference for the cumulative V4 server
-release. V4 includes the stable V1 core system, V2 learning management, and V3
-assessment engine, then adds delivery and operational capabilities.
+This directory contains the cumulative V5 server reference. Start with the
+[server guide](../README.md) for setup and environment configuration.
 
 | Document | Purpose |
 | --- | --- |
-| [Core system](CORESYSTEM.md) | Application layers, domains, and version ownership. |
-| [Business flow](BUSINESSFLOW.md) | Learning, operational, and file-upload lifecycles. |
-| [RBAC](RBAC.md) | Role access model and authorization sequence. |
-| [API contract](APICONTRACT.md) | HTTP response contract and route inventory. |
-| [Database schema](DATABASESCHEME.md) | Sequelize model ownership and URL-bearing fields. |
+| [Core system](core-system.md) | Application layers, domains, and version ownership. |
+| [Business flow](business-flow.md) | Learning, operational, and file-upload lifecycles. |
+| [RBAC](role-based-access.md) | Role access model and authorization sequence. |
+| [API contract](api-contract.md) | HTTP response contract and route inventory. |
+| [Database schema](database-schema.md) | Sequelize model ownership and URL-bearing fields. |
+| [Schema reference](schema-reference.md) | Model relationships and migration commands (formerly generate.md). |
+| [Changelog](CHANGELOG.md) | Product-version history. |
 
 ## Version map
 
@@ -20,6 +21,4 @@ assessment engine, then adds delivery and operational capabilities.
 | V2 | Classes, membership, meetings, tasks, notes, and materials. |
 | V3 | Submissions, rubrics, assessment, attendance, and class history. |
 | V4 | Cloudinary uploads, certificates, notifications, operational records, reports, API response consistency, and tests. |
-
-Calendar event aggregation is developed in the `v4-calendar-*` branch line.
-Dashboard Analytics belongs to the V5 roadmap.
+| V5 | Reviewer, Analytics, Blueprint, batch generation, mentor substitutions, grading matrix, reminders and AI assistance. |

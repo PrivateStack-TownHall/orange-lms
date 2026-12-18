@@ -142,10 +142,28 @@ const paths = {
     put: protectedOperation({ summary: "Update mentee profile", description: "Updates a mentee profile.", parameters: [id()], requestBody: body("ProfileRequest"), responseSchema: schema("Profile") }),
   },
   "/classes": crud("ClassRequest", "classes", "Class", "ClassList"),
+  "/ai/meetings/{id}/task-draft": {
+    post: protectedOperation({ summary: "Generate task draft", description: "Owner, Admin, scoped Mentor. Sends only the explicitly confirmed public topic to OpenAI. Does not create a task.", parameters: [id()], requestBody: body("AiPublicTopic"), responseSchema: schema("AiTaskDraft") }),
+  },
+  "/ai/tasks/{id}/rubric-draft": {
+    post: protectedOperation({ summary: "Generate rubric draft", description: "Owner, Admin, scoped Mentor. Returns criteria totaling 100 percent; no records are saved.", parameters: [id()], requestBody: body("AiPublicTopic"), responseSchema: schema("AiRubricDraft") }),
+  },
+  "/ai/submissions/{id}/feedback-draft": {
+    post: protectedOperation({ summary: "Draft feedback locally", description: "Owner, Admin, scoped Mentor or active assigned Reviewer. Uses recorded score locally; does not inspect files or call the external provider.", parameters: [id()], responseSchema: schema("AiFeedbackDraft") }),
+  },
+  "/ai/classes/{id}/performance": {
+    get: protectedOperation({ summary: "Class performance insights", description: "Owner, Admin or class-wide scoped Mentor. Local metrics and rule-based recommendations.", parameters: [id()], responseSchema: schema("AiInsights") }),
+  },
+  "/ai/classes/{id}/recommendations": {
+    get: protectedOperation({ summary: "Personal learning recommendations", description: "Active enrolled Mentee only. Local metrics for the authenticated user.", parameters: [id()], responseSchema: schema("AiInsights") }),
+  },
   "/classes/from-blueprint": {
     post: protectedOperation({ summary: "Create batch from course blueprint", description: "Creates a Class batch from a published Course Blueprint, generates its Meetings on selected weekdays, and clones the blueprint Materials and Tasks. Owner and Admin only.", requestBody: body("BlueprintBatchRequest"), status: 201, responseSchema: schema("Class") }),
   },
   "/classes/{id}": crudById("ClassRequest", "class", "Class"),
+  "/classes/{id}/grading-matrix": {
+    get: protectedOperation({ summary: "Get class grading matrix", description: "Returns one row per enrolled mentee with task columns ordered by Meeting number. Owner, Admin, assigned Mentor and active Reviewer only; meeting-specific substitute mentors see only assigned meetings. Latest submission by ID is used; draft and missing grades return null. Existing assessment endpoints handle grading.", parameters: [id()], responseSchema: schema("GradingMatrix") }),
+  },
   "/classes/{id}/enrollMentee": {
     post: protectedOperation({ summary: "Enroll one mentee", description: "Enrolls one mentee in a class.", parameters: [id()], requestBody: body("EnrollmentRequest") }),
   },
@@ -322,7 +340,7 @@ Object.assign(paths, {
     post: protectedOperation({ summary: "Generate certificate", description: "Generates and stores a PDF certificate for a completed history record.", parameters: [id()], responseSchema: schema("CertificateResult") }),
   },
   "/notifications": {
-    get: protectedOperation({ summary: "List notifications", description: "Returns notifications for the authenticated user.", responseSchema: schema("NotificationPage") }),
+    get: protectedOperation({ summary: "List notifications", description: "Returns notifications for the authenticated user, including automatic meeting, task deadline, and pending assessment reminders. All roles, including Reviewer, can access only their own notifications.", responseSchema: schema("NotificationPage") }),
   },
   "/notifications/summary": {
     get: protectedOperation({ summary: "Get notification summary", description: "Returns unread and total notification counts.", responseSchema: schema("NotificationSummary") }),
@@ -383,6 +401,7 @@ Object.assign(paths, {
 });
 
 const tagForPath = (path) => {
+  if (path.startsWith("/ai/")) return "AI Assistance";
   if (path === "/" || path.startsWith("/auth")) return "Authentication";
   if (path.startsWith("/users") || path.startsWith("/mentors") || path.startsWith("/mentees")) return "Users";
   if (path.startsWith("/classes")) return "Classes";
@@ -394,6 +413,13 @@ const tagForPath = (path) => {
 Object.entries(paths).forEach(([path, pathItem]) => {
   Object.values(pathItem).forEach((operation) => {
     operation.tags = [tagForPath(path)];
+    if (path.endsWith("/task-draft") || path.endsWith("/rubric-draft")) {
+      Object.assign(operation.responses, {
+        429: { description: "AI request limit exceeded", ...json(schema("ErrorResponse")) },
+        502: { description: "AI provider failed or returned invalid output", ...json(schema("ErrorResponse")) },
+        503: { description: "AI provider disabled or not configured", ...json(schema("ErrorResponse")) },
+      });
+    }
   });
 });
 
@@ -408,6 +434,7 @@ module.exports = {
   tags: [
     { name: "Authentication" }, { name: "Users" }, { name: "Classes" },
     { name: "Learning" }, { name: "Assessment" }, { name: "Operations" },
+    { name: "AI Assistance" },
   ],
   paths,
   components: {
@@ -429,6 +456,36 @@ module.exports = {
       MentorSubstitution: { type: "object", required: ["id", "ClassId", "MentorId", "assignedBy", "startAt", "status"], properties: { id: { type: "integer", example: 42 }, ClassId: { type: "integer", example: 12 }, MeetingId: { type: "integer", nullable: true, example: 20, description: "Null means this assignment applies to every meeting in the class." }, MentorId: { type: "integer", example: 7 }, assignedBy: { type: "integer", example: 2 }, reason: { type: "string", nullable: true, example: "Primary mentor is unavailable for the final presentation." }, startAt: { type: "string", format: "date-time", example: "2026-11-16T12:00:00.000Z" }, endAt: { type: "string", format: "date-time", nullable: true, example: "2026-11-16T15:00:00.000Z" }, status: { type: "string", enum: ["Active", "Ended", "Cancelled"], example: "Active" }, mentor: { $ref: "#/components/schemas/User" }, meeting: { $ref: "#/components/schemas/Meeting" }, assigner: { $ref: "#/components/schemas/User" } } },
       Class: { type: "object", properties: { id: { type: "integer", example: 12 }, code: { type: "string", example: "FS-2026-01" }, name: { type: "string", example: "Full Stack Web Development" }, description: { type: "string" }, category: { type: "string" }, level: { type: "string" }, MentorId: { type: "integer" }, startDate: { type: "string", format: "date-time" }, endDate: { type: "string", format: "date-time" }, status: { type: "string", example: "Active" } } },
       ClassList: { type: "array", items: { $ref: "#/components/schemas/Class" } },
+      GradingMatrix: {
+        type: "object",
+        properties: {
+          class: { type: "object", properties: { id: { type: "integer", example: 12 }, name: { type: "string", example: "Web Development" }, code: { type: "string", example: "WEB-12" } } },
+          meetings: { type: "array", items: { type: "object", properties: { id: { type: "integer" }, meetingNumber: { type: "integer" }, name: { type: "string" } } } },
+          tasks: { type: "array", items: { type: "object", properties: { id: { type: "integer" }, MeetingId: { type: "integer" }, name: { type: "string" }, dueDate: { type: "string", format: "date-time", nullable: true }, maxScore: { type: "number" }, status: { type: "string" } } } },
+          rows: { type: "array", items: {
+            type: "object",
+            properties: {
+              mentee: { type: "object", properties: { id: { type: "integer" }, name: { type: "string" }, email: { type: "string", format: "email" } } },
+              submittedCount: { type: "integer", example: 2 },
+              gradedCount: { type: "integer", example: 1 },
+              cells: { type: "array", items: schema("GradingMatrixCell") },
+            },
+          } },
+        },
+      },
+      GradingMatrixCell: { type: "object", properties: {
+        TaskId: { type: "integer", example: 31 },
+        TaskSubmissionId: { type: "integer", nullable: true, example: 50 },
+        AssessmentResultId: { type: "integer", nullable: true, example: 60 },
+        status: { type: "string", example: "Graded", description: "Submission status or Not Submitted." },
+        score: { type: "number", nullable: true, example: 85 },
+        submittedAt: { type: "string", format: "date-time", nullable: true },
+      } },
+      AiPublicTopic: { type: "object", required: ["topic", "confirmExternalProcessing"], properties: { topic: { type: "string", maxLength: 500, example: "Semantic HTML", description: "Public, non-sensitive topic only. Do not include student or confidential data." }, confirmExternalProcessing: { type: "boolean", enum: [true], example: true } } },
+      AiTaskDraft: { type: "object", properties: { requiresApproval: { type: "boolean", example: true }, name: { type: "string" }, description: { type: "string" } } },
+      AiRubricDraft: { type: "object", properties: { requiresApproval: { type: "boolean", example: true }, criteria: { type: "array", items: { type: "object", properties: { title: { type: "string" }, description: { type: "string" }, percentage: { type: "integer", minimum: 1, maximum: 100 }, order: { type: "integer" } } } } } },
+      AiFeedbackDraft: { type: "object", properties: { requiresApproval: { type: "boolean", example: true }, feedback: { type: "string" }, source: { type: "string", example: "local-template" } } },
+      AiInsights: { type: "object", properties: { source: { type: "string", example: "local-analysis" }, metrics: { type: "object", properties: { attendance: { type: "number", nullable: true }, taskCompletion: { type: "number", nullable: true }, averageScore: { type: "number", nullable: true }, gradedCount: { type: "integer" } } }, recommendations: { type: "array", items: { type: "string" } } } },
       CourseBlueprint: { type: "object", properties: { id: { type: "integer", example: 4 }, code: { type: "string", example: "FS-WEB-FOUNDATIONS" }, name: { type: "string", example: "Full Stack Web Foundations" }, description: { type: "string" }, category: { type: "string" }, level: { type: "string" }, totalMeetings: { type: "integer", example: 16 }, durationWeeks: { type: "integer", example: 8 }, status: { type: "string", enum: ["Draft", "Published", "Archived"] }, meetings: { type: "array", items: { $ref: "#/components/schemas/BlueprintMeeting" } } } },
       BlueprintMeeting: { type: "object", properties: { id: { type: "integer" }, CourseBlueprintId: { type: "integer" }, sequence: { type: "integer", example: 1 }, title: { type: "string", example: "HTML Foundations" }, description: { type: "string" }, learningObjectives: { type: "string" }, durationMinutes: { type: "integer", example: 120 }, materials: { type: "array", items: { $ref: "#/components/schemas/BlueprintMaterial" } }, tasks: { type: "array", items: { $ref: "#/components/schemas/BlueprintTask" } } } },
       BlueprintMaterial: { type: "object", properties: { id: { type: "integer" }, BlueprintMeetingId: { type: "integer" }, name: { type: "string" }, description: { type: "string" }, type: { type: "string", example: "Slide" }, fileUrl: { type: "string", format: "uri" }, sortOrder: { type: "integer" } } },

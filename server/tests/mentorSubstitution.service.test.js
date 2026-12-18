@@ -27,6 +27,11 @@ describe("MentorSubstitutionService", () => {
     jest.clearAllMocks();
   });
 
+  it.each(["Mentee", "Reviewer"])("denies %s access to substitution history", async (role) => {
+    await expect(MentorSubstitutionService.findAll(10, { id: 9, role })).rejects.toThrow("Permission denied");
+    expect(mockModels.MentorSubstitution.findAll).not.toHaveBeenCalled();
+  });
+
   it("creates a class-wide assignment without changing the primary mentor", async () => {
     mockModels.Class.findByPk.mockResolvedValue({ id: 10, name: "Full Stack Batch 12", MentorId: 4 });
     mockModels.User.findByPk.mockResolvedValue(substitute);
