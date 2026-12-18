@@ -53,6 +53,31 @@ using `PORT=5000` and exposes endpoints below `/api`.
 
 Production uses `DATABASE_URL` with PostgreSQL SSL, suitable for Supabase.
 
+## V5 automatic reminders
+
+Apply the migration before enabling reminders. They use the existing notification
+API, so no new endpoint or frontend integration is required.
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `REMINDER_ENABLED` | `false` | Enable the in-process scheduler. |
+| `REMINDER_INTERVAL_MINUTES` | `15` | Polling interval (1-1440 minutes). |
+| `REMINDER_UTC_OFFSET_MINUTES` | `420` | Meeting wall-clock offset from UTC (WIB/UTC+7). |
+
+Active classes receive reminders 24 hours before meetings and published task
+deadlines. Deadline reminders go only to active mentees without submissions.
+Pending published-task submissions older than 48 hours notify the assigned
+mentor, active scoped substitute mentors, and active reviewers.
+Delivery is recorded separately from notifications in the same database
+transaction; repeated runs and notification deletion do not resend the same
+event to the same user. Rescheduled meetings or deadlines have new event keys.
+
+For an always-on API, enable the scheduler. For a sleeping API, configure an
+external scheduled worker with the same database credentials and run
+`npm run reminders:run` (set `NODE_ENV=production` for production).
+The one-shot command runs independently of `REMINDER_ENABLED`.
+Meeting dates are interpreted as UTC calendar dates plus local startHour;
+task dueDate values are interpreted as stored timestamps.
 ### Environment selection
 
 | Command | Environment files (highest priority first) |

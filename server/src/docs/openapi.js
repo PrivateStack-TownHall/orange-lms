@@ -340,7 +340,7 @@ Object.assign(paths, {
     post: protectedOperation({ summary: "Generate certificate", description: "Generates and stores a PDF certificate for a completed history record.", parameters: [id()], responseSchema: schema("CertificateResult") }),
   },
   "/notifications": {
-    get: protectedOperation({ summary: "List notifications", description: "Returns notifications for the authenticated user.", responseSchema: schema("NotificationPage") }),
+    get: protectedOperation({ summary: "List notifications", description: "Returns notifications for the authenticated user, including automatic meeting, task deadline, and pending assessment reminders. All roles, including Reviewer, can access only their own notifications.", responseSchema: schema("NotificationPage") }),
   },
   "/notifications/summary": {
     get: protectedOperation({ summary: "Get notification summary", description: "Returns unread and total notification counts.", responseSchema: schema("NotificationSummary") }),

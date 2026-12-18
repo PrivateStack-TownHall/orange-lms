@@ -105,9 +105,9 @@ module.exports = {
   // Tambahan V4
   notification: {
     // Every role reads/manages only their own notifications (enforced in service)
-    read: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE],
-    update: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE],
-    delete: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE],
+    read: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE, ROLES.REVIEWER],
+    update: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE, ROLES.REVIEWER],
+    delete: [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR, ROLES.MENTEE, ROLES.REVIEWER],
   },
 
   auditLog: {
