@@ -1,6 +1,6 @@
 # Database Schema
 
-> V4 reference. The schema is cumulative; use migrations for every database
+> V5 reference. The schema is cumulative; use migrations for every database
 > change.
 
 PostgreSQL is managed by Sequelize migrations. The canonical schema is the set
@@ -18,6 +18,13 @@ mapping.
 | TaskCriterias, AssessmentResults, SubmissionCriteriaScores | V3 | Rubric definition, final assessment, and per-criterion score. |
 | HistoryClasses | V3 | Preserved participant/class history, final score, attendance percentage, and certificate URL. |
 | Notifications, AuditLogs, UserActivities | V4 | Operational and user activity records. |
+| CourseBlueprints, BlueprintMeetings, BlueprintMaterials, BlueprintTasks | V5 | Reusable curriculum templates and generated resource provenance. |
+| MentorSubstitutions | V5 | Class/Meeting scope, substitute MentorId, active period, assignment reason and status. |
+| ReminderDeliveries | V5 | Unique delivery key used to prevent repeat notifications. |
+
+V5 adds blueprint references and scheduling fields to Classes and Meetings,
+and template references to Tasks and Materials. Reviewer assignments use ClassUsers.
+Grading matrix and AI assistance do not require new tables.
 
 ## URL-bearing fields
 

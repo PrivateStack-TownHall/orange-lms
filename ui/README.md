@@ -11,9 +11,7 @@ Toolkit, React Router, Axios, Framer Motion, and Lucide React.
 | V2 | Class, meeting, task, note, and material experiences. |
 | V3 | Submission, attendance, task-criteria, assessment-result, scoring, and class-history experiences. |
 | V4 | Upload and certificate flows, completed assessment pages, calendar, notification center, audit/activity pages, reports, response-contract alignment, and performance improvements. |
-
-Calendar is delivered through the `v4-calendar-*` branch line. Dashboard
-Analytics begins the V5 roadmap.
+| V5 | Interactive Dashboard Analytics and Reviewer role/access configuration. New academic-operation screens and UI/UX redesign remain pending. |
 
 ## Local setup
 
@@ -43,6 +41,7 @@ The development UI runs on `http://localhost:5250` and connects to the API at
 | Learning | V2 | Classes, meetings, tasks, notes, and materials. |
 | Assessment | V3 | Submissions, attendance, task criteria, grading, results, scores, and history routes. |
 | Delivery and operations | V4 | File uploads, certificates, calendar, notifications, audit logs, user activity, reports, consistent API data handling, and performance work. |
+| Academic operations | V5 | Scoped analytics dashboard; remaining V5 server features await dedicated UI integration. |
 
 ## Reusable components
 
@@ -67,3 +66,9 @@ not fit the workflow; reusable improvements belong in `src/components/ui/`.
   navigation re-renders.
 - Theme initialization applies the saved preference before the application
   renders, and dark utilities now use the `.dark` class consistently.
+
+## Documentation
+
+- [UI architecture and summary](docs/summary.md)
+- [UI changelog](docs/CHANGELOG.md)
+- [Server API guide](../server/README.md)

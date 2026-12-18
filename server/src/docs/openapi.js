@@ -142,7 +142,28 @@ const paths = {
     put: protectedOperation({ summary: "Update mentee profile", description: "Updates a mentee profile.", parameters: [id()], requestBody: body("ProfileRequest"), responseSchema: schema("Profile") }),
   },
   "/classes": crud("ClassRequest", "classes", "Class", "ClassList"),
+  "/ai/meetings/{id}/task-draft": {
+    post: protectedOperation({ summary: "Generate task draft", description: "Owner, Admin, scoped Mentor. Sends only the explicitly confirmed public topic to OpenAI. Does not create a task.", parameters: [id()], requestBody: body("AiPublicTopic"), responseSchema: schema("AiTaskDraft") }),
+  },
+  "/ai/tasks/{id}/rubric-draft": {
+    post: protectedOperation({ summary: "Generate rubric draft", description: "Owner, Admin, scoped Mentor. Returns criteria totaling 100 percent; no records are saved.", parameters: [id()], requestBody: body("AiPublicTopic"), responseSchema: schema("AiRubricDraft") }),
+  },
+  "/ai/submissions/{id}/feedback-draft": {
+    post: protectedOperation({ summary: "Draft feedback locally", description: "Owner, Admin, scoped Mentor or active assigned Reviewer. Uses recorded score locally; does not inspect files or call the external provider.", parameters: [id()], responseSchema: schema("AiFeedbackDraft") }),
+  },
+  "/ai/classes/{id}/performance": {
+    get: protectedOperation({ summary: "Class performance insights", description: "Owner, Admin or class-wide scoped Mentor. Local metrics and rule-based recommendations.", parameters: [id()], responseSchema: schema("AiInsights") }),
+  },
+  "/ai/classes/{id}/recommendations": {
+    get: protectedOperation({ summary: "Personal learning recommendations", description: "Active enrolled Mentee only. Local metrics for the authenticated user.", parameters: [id()], responseSchema: schema("AiInsights") }),
+  },
+  "/classes/from-blueprint": {
+    post: protectedOperation({ summary: "Create batch from course blueprint", description: "Creates a Class batch from a published Course Blueprint, generates its Meetings on selected weekdays, and clones the blueprint Materials and Tasks. Owner and Admin only.", requestBody: body("BlueprintBatchRequest"), status: 201, responseSchema: schema("Class") }),
+  },
   "/classes/{id}": crudById("ClassRequest", "class", "Class"),
+  "/classes/{id}/grading-matrix": {
+    get: protectedOperation({ summary: "Get class grading matrix", description: "Returns one row per enrolled mentee with task columns ordered by Meeting number. Owner, Admin, assigned Mentor and active Reviewer only; meeting-specific substitute mentors see only assigned meetings. Latest submission by ID is used; draft and missing grades return null. Existing assessment endpoints handle grading.", parameters: [id()], responseSchema: schema("GradingMatrix") }),
+  },
   "/classes/{id}/enrollMentee": {
     post: protectedOperation({ summary: "Enroll one mentee", description: "Enrolls one mentee in a class.", parameters: [id()], requestBody: body("EnrollmentRequest") }),
   },
@@ -158,6 +179,14 @@ const paths = {
   "/classes/{id}/assign-reviewer": {
     post: protectedOperation({ summary: "Assign reviewer", description: "Assigns a Reviewer user to assess submissions for one class. Owner and Admin only.", parameters: [id()], requestBody: body("ReviewerAssignmentRequest"), status: 201, responseSchema: schema("ClassUser") }),
   },
+  "/classes/{id}/mentor-substitutions": {
+    get: protectedOperation({ summary: "List mentor substitutions", description: "Returns the substitute-mentor assignment history for one class. Owner, Admin, the primary mentor, and an assigned substitute mentor may read it.", parameters: [id()], responseSchema: arrayOf("MentorSubstitution") }),
+    post: protectedOperation({ summary: "Assign substitute mentor", description: "Assigns an active Mentor as a substitute without changing Class.MentorId. Omit MeetingId for class-wide access; provide MeetingId to limit access to one meeting. Owner and Admin only.", parameters: [id()], requestBody: body("MentorSubstitutionRequest"), status: 201, responseSchema: schema("MentorSubstitution") }),
+  },
+  "/classes/{id}/mentor-substitutions/{assignmentId}": {
+    put: protectedOperation({ summary: "Update substitute mentor assignment", description: "Updates the reason, active period, or status of a substitute-mentor assignment. Class, meeting, and substitute mentor cannot be changed after creation. Owner and Admin only.", parameters: [id(), id("assignmentId", "Mentor substitution assignment identifier")], requestBody: body("MentorSubstitutionUpdateRequest"), responseSchema: schema("MentorSubstitution") }),
+    delete: protectedOperation({ summary: "Cancel substitute mentor assignment", description: "Cancels an active substitute-mentor assignment without deleting its audit history. Owner and Admin only.", parameters: [id(), id("assignmentId", "Mentor substitution assignment identifier")], responseSchema: schema("MentorSubstitution") }),
+  },
   "/classes/{classId}/reviewers/{userId}": {
     delete: protectedOperation({ summary: "Remove reviewer", description: "Removes a Reviewer's class-scoped assessment access. Owner and Admin only.", parameters: [id("classId", "Class identifier"), id("userId", "Reviewer user identifier")], responseSchema: schema("ActionResult"), responseExample: { message: "Reviewer removed successfully" } }),
   },
@@ -172,6 +201,32 @@ const paths = {
   },
   "/classes/{id}/reviewers": {
     get: protectedOperation({ summary: "List class reviewers", description: "Returns Reviewer assignments for a class. A Reviewer can only access classes assigned to them.", parameters: [id()], responseSchema: arrayOf("ClassUser") }),
+  },
+  "/course-blueprints": {
+    get: protectedOperation({ summary: "List course blueprints", description: "Returns reusable curriculum templates. Owner, Admin, and Mentor may read; only Owner and Admin can manage templates.", responseSchema: arrayOf("CourseBlueprint") }),
+    post: protectedOperation({ summary: "Create course blueprint", description: "Creates a reusable course curriculum without any batch schedule, mentor, or enrolment.", requestBody: body("CourseBlueprintRequest"), status: 201, responseSchema: schema("CourseBlueprint") }),
+  },
+  "/course-blueprints/{id}": crudById("CourseBlueprintRequest", "course blueprint", "CourseBlueprint"),
+  "/course-blueprints/{id}/meetings": {
+    post: protectedOperation({ summary: "Add blueprint meeting", description: "Adds an ordered meeting template. Sequence is assigned automatically when omitted.", parameters: [id()], requestBody: body("BlueprintMeetingRequest"), status: 201, responseSchema: schema("BlueprintMeeting") }),
+  },
+  "/course-blueprints/meetings/{meetingId}": {
+    put: protectedOperation({ summary: "Update blueprint meeting", description: "Updates a reusable meeting template.", parameters: [id("meetingId", "Blueprint meeting identifier")], requestBody: body("BlueprintMeetingRequest"), responseSchema: schema("BlueprintMeeting") }),
+    delete: protectedOperation({ summary: "Delete blueprint meeting", description: "Deletes a meeting and its template materials and tasks.", parameters: [id("meetingId", "Blueprint meeting identifier")], responseSchema: schema("ActionResult") }),
+  },
+  "/course-blueprints/meetings/{meetingId}/materials": {
+    post: protectedOperation({ summary: "Add blueprint material", description: "Adds a reusable material template to a meeting.", parameters: [id("meetingId", "Blueprint meeting identifier")], requestBody: body("BlueprintMaterialRequest"), status: 201, responseSchema: schema("BlueprintMaterial") }),
+  },
+  "/course-blueprints/materials/{materialId}": {
+    put: protectedOperation({ summary: "Update blueprint material", description: "Updates a reusable material template.", parameters: [id("materialId", "Blueprint material identifier")], requestBody: body("BlueprintMaterialRequest"), responseSchema: schema("BlueprintMaterial") }),
+    delete: protectedOperation({ summary: "Delete blueprint material", description: "Deletes a reusable material template.", parameters: [id("materialId", "Blueprint material identifier")], responseSchema: schema("ActionResult") }),
+  },
+  "/course-blueprints/meetings/{meetingId}/tasks": {
+    post: protectedOperation({ summary: "Add blueprint task", description: "Adds a reusable task template with its due-date offset from a generated meeting.", parameters: [id("meetingId", "Blueprint meeting identifier")], requestBody: body("BlueprintTaskRequest"), status: 201, responseSchema: schema("BlueprintTask") }),
+  },
+  "/course-blueprints/tasks/{taskId}": {
+    put: protectedOperation({ summary: "Update blueprint task", description: "Updates a reusable task template.", parameters: [id("taskId", "Blueprint task identifier")], requestBody: body("BlueprintTaskRequest"), responseSchema: schema("BlueprintTask") }),
+    delete: protectedOperation({ summary: "Delete blueprint task", description: "Deletes a reusable task template.", parameters: [id("taskId", "Blueprint task identifier")], responseSchema: schema("ActionResult") }),
   },
   "/classes/{classId}/meetings": {
     get: protectedOperation({ summary: "List class meetings", description: "Returns meetings for one class.", parameters: [id("classId", "Class identifier")] }),
@@ -285,7 +340,7 @@ Object.assign(paths, {
     post: protectedOperation({ summary: "Generate certificate", description: "Generates and stores a PDF certificate for a completed history record.", parameters: [id()], responseSchema: schema("CertificateResult") }),
   },
   "/notifications": {
-    get: protectedOperation({ summary: "List notifications", description: "Returns notifications for the authenticated user.", responseSchema: schema("NotificationPage") }),
+    get: protectedOperation({ summary: "List notifications", description: "Returns notifications for the authenticated user, including automatic meeting, task deadline, and pending assessment reminders. All roles, including Reviewer, can access only their own notifications.", responseSchema: schema("NotificationPage") }),
   },
   "/notifications/summary": {
     get: protectedOperation({ summary: "Get notification summary", description: "Returns unread and total notification counts.", responseSchema: schema("NotificationSummary") }),
@@ -346,6 +401,7 @@ Object.assign(paths, {
 });
 
 const tagForPath = (path) => {
+  if (path.startsWith("/ai/")) return "AI Assistance";
   if (path === "/" || path.startsWith("/auth")) return "Authentication";
   if (path.startsWith("/users") || path.startsWith("/mentors") || path.startsWith("/mentees")) return "Users";
   if (path.startsWith("/classes")) return "Classes";
@@ -357,6 +413,13 @@ const tagForPath = (path) => {
 Object.entries(paths).forEach(([path, pathItem]) => {
   Object.values(pathItem).forEach((operation) => {
     operation.tags = [tagForPath(path)];
+    if (path.endsWith("/task-draft") || path.endsWith("/rubric-draft")) {
+      Object.assign(operation.responses, {
+        429: { description: "AI request limit exceeded", ...json(schema("ErrorResponse")) },
+        502: { description: "AI provider failed or returned invalid output", ...json(schema("ErrorResponse")) },
+        503: { description: "AI provider disabled or not configured", ...json(schema("ErrorResponse")) },
+      });
+    }
   });
 });
 
@@ -371,6 +434,7 @@ module.exports = {
   tags: [
     { name: "Authentication" }, { name: "Users" }, { name: "Classes" },
     { name: "Learning" }, { name: "Assessment" }, { name: "Operations" },
+    { name: "AI Assistance" },
   ],
   paths,
   components: {
@@ -389,8 +453,43 @@ module.exports = {
       User: { type: "object", properties: { id: { type: "integer", example: 7 }, name: { type: "string", example: "Jane Doe" }, email: { type: "string", format: "email", example: "jane@example.com" }, role: { type: "string", example: "Mentee" }, avatarUrl: { type: "string", nullable: true }, isActive: { type: "boolean", example: true }, profile: { $ref: "#/components/schemas/Profile" } } },
       UserList: { type: "array", items: { $ref: "#/components/schemas/User" } },
       ClassUser: { type: "object", properties: { id: { type: "integer" }, ClassId: { type: "integer" }, UserId: { type: "integer" }, roleInClass: { type: "string", enum: ["Mentee", "Mentor", "Reviewer"], example: "Reviewer" }, progressPercentage: { type: "number", example: 75 }, status: { type: "string", example: "Active" }, joinedAt: { type: "string", format: "date-time" } } },
+      MentorSubstitution: { type: "object", required: ["id", "ClassId", "MentorId", "assignedBy", "startAt", "status"], properties: { id: { type: "integer", example: 42 }, ClassId: { type: "integer", example: 12 }, MeetingId: { type: "integer", nullable: true, example: 20, description: "Null means this assignment applies to every meeting in the class." }, MentorId: { type: "integer", example: 7 }, assignedBy: { type: "integer", example: 2 }, reason: { type: "string", nullable: true, example: "Primary mentor is unavailable for the final presentation." }, startAt: { type: "string", format: "date-time", example: "2026-11-16T12:00:00.000Z" }, endAt: { type: "string", format: "date-time", nullable: true, example: "2026-11-16T15:00:00.000Z" }, status: { type: "string", enum: ["Active", "Ended", "Cancelled"], example: "Active" }, mentor: { $ref: "#/components/schemas/User" }, meeting: { $ref: "#/components/schemas/Meeting" }, assigner: { $ref: "#/components/schemas/User" } } },
       Class: { type: "object", properties: { id: { type: "integer", example: 12 }, code: { type: "string", example: "FS-2026-01" }, name: { type: "string", example: "Full Stack Web Development" }, description: { type: "string" }, category: { type: "string" }, level: { type: "string" }, MentorId: { type: "integer" }, startDate: { type: "string", format: "date-time" }, endDate: { type: "string", format: "date-time" }, status: { type: "string", example: "Active" } } },
       ClassList: { type: "array", items: { $ref: "#/components/schemas/Class" } },
+      GradingMatrix: {
+        type: "object",
+        properties: {
+          class: { type: "object", properties: { id: { type: "integer", example: 12 }, name: { type: "string", example: "Web Development" }, code: { type: "string", example: "WEB-12" } } },
+          meetings: { type: "array", items: { type: "object", properties: { id: { type: "integer" }, meetingNumber: { type: "integer" }, name: { type: "string" } } } },
+          tasks: { type: "array", items: { type: "object", properties: { id: { type: "integer" }, MeetingId: { type: "integer" }, name: { type: "string" }, dueDate: { type: "string", format: "date-time", nullable: true }, maxScore: { type: "number" }, status: { type: "string" } } } },
+          rows: { type: "array", items: {
+            type: "object",
+            properties: {
+              mentee: { type: "object", properties: { id: { type: "integer" }, name: { type: "string" }, email: { type: "string", format: "email" } } },
+              submittedCount: { type: "integer", example: 2 },
+              gradedCount: { type: "integer", example: 1 },
+              cells: { type: "array", items: schema("GradingMatrixCell") },
+            },
+          } },
+        },
+      },
+      GradingMatrixCell: { type: "object", properties: {
+        TaskId: { type: "integer", example: 31 },
+        TaskSubmissionId: { type: "integer", nullable: true, example: 50 },
+        AssessmentResultId: { type: "integer", nullable: true, example: 60 },
+        status: { type: "string", example: "Graded", description: "Submission status or Not Submitted." },
+        score: { type: "number", nullable: true, example: 85 },
+        submittedAt: { type: "string", format: "date-time", nullable: true },
+      } },
+      AiPublicTopic: { type: "object", required: ["topic", "confirmExternalProcessing"], properties: { topic: { type: "string", maxLength: 500, example: "Semantic HTML", description: "Public, non-sensitive topic only. Do not include student or confidential data." }, confirmExternalProcessing: { type: "boolean", enum: [true], example: true } } },
+      AiTaskDraft: { type: "object", properties: { requiresApproval: { type: "boolean", example: true }, name: { type: "string" }, description: { type: "string" } } },
+      AiRubricDraft: { type: "object", properties: { requiresApproval: { type: "boolean", example: true }, criteria: { type: "array", items: { type: "object", properties: { title: { type: "string" }, description: { type: "string" }, percentage: { type: "integer", minimum: 1, maximum: 100 }, order: { type: "integer" } } } } } },
+      AiFeedbackDraft: { type: "object", properties: { requiresApproval: { type: "boolean", example: true }, feedback: { type: "string" }, source: { type: "string", example: "local-template" } } },
+      AiInsights: { type: "object", properties: { source: { type: "string", example: "local-analysis" }, metrics: { type: "object", properties: { attendance: { type: "number", nullable: true }, taskCompletion: { type: "number", nullable: true }, averageScore: { type: "number", nullable: true }, gradedCount: { type: "integer" } } }, recommendations: { type: "array", items: { type: "string" } } } },
+      CourseBlueprint: { type: "object", properties: { id: { type: "integer", example: 4 }, code: { type: "string", example: "FS-WEB-FOUNDATIONS" }, name: { type: "string", example: "Full Stack Web Foundations" }, description: { type: "string" }, category: { type: "string" }, level: { type: "string" }, totalMeetings: { type: "integer", example: 16 }, durationWeeks: { type: "integer", example: 8 }, status: { type: "string", enum: ["Draft", "Published", "Archived"] }, meetings: { type: "array", items: { $ref: "#/components/schemas/BlueprintMeeting" } } } },
+      BlueprintMeeting: { type: "object", properties: { id: { type: "integer" }, CourseBlueprintId: { type: "integer" }, sequence: { type: "integer", example: 1 }, title: { type: "string", example: "HTML Foundations" }, description: { type: "string" }, learningObjectives: { type: "string" }, durationMinutes: { type: "integer", example: 120 }, materials: { type: "array", items: { $ref: "#/components/schemas/BlueprintMaterial" } }, tasks: { type: "array", items: { $ref: "#/components/schemas/BlueprintTask" } } } },
+      BlueprintMaterial: { type: "object", properties: { id: { type: "integer" }, BlueprintMeetingId: { type: "integer" }, name: { type: "string" }, description: { type: "string" }, type: { type: "string", example: "Slide" }, fileUrl: { type: "string", format: "uri" }, sortOrder: { type: "integer" } } },
+      BlueprintTask: { type: "object", properties: { id: { type: "integer" }, BlueprintMeetingId: { type: "integer" }, name: { type: "string" }, description: { type: "string" }, dueOffsetDays: { type: "integer", example: 2 }, maxScore: { type: "integer", example: 100 }, status: { type: "string", example: "Open" }, fileUrl: { type: "string", format: "uri" }, sortOrder: { type: "integer" } } },
       Meeting: { type: "object", properties: { id: { type: "integer", example: 20 }, ClassId: { type: "integer", example: 12 }, meetingNumber: { type: "integer", example: 1 }, name: { type: "string", example: "Introduction" }, description: { type: "string" }, meetingDate: { type: "string", format: "date-time" }, startHour: { type: "string", example: "19:00:00" }, finishHour: { type: "string", example: "21:00:00" } } },
       Task: { type: "object", properties: { id: { type: "integer", example: 31 }, ClassId: { type: "integer" }, MeetingId: { type: "integer" }, name: { type: "string", example: "Build a landing page" }, description: { type: "string" }, dueDate: { type: "string", format: "date-time" }, maxScore: { type: "number", example: 100 }, status: { type: "string", example: "Open" }, fileUrl: { type: "string", format: "uri", nullable: true } } },
       Resource: { type: "object", properties: { id: { type: "integer" }, ClassId: { type: "integer" }, MeetingId: { type: "integer" }, name: { type: "string" }, description: { type: "string" }, fileUrl: { type: "string", format: "uri", nullable: true } } },
@@ -432,8 +531,15 @@ module.exports = {
       RegisterRequest: { type: "object", required: ["name", "email", "password"], properties: { name: { type: "string", example: "Jane Doe" }, email: { type: "string", format: "email" }, password: { type: "string", format: "password" }, role: { type: "string", enum: ["Owner", "Admin", "Mentor", "Mentee", "Reviewer"], default: "Mentee" } } },
       UserRequest: { type: "object", properties: { name: { type: "string" }, email: { type: "string", format: "email" }, password: { type: "string", format: "password" }, role: { type: "string", enum: ["Owner", "Admin", "Mentor", "Mentee", "Reviewer"] }, avatarUrl: { type: "string", format: "uri" }, status: { type: "string" } } },
       ReviewerAssignmentRequest: { type: "object", required: ["UserId"], properties: { UserId: { type: "integer", minimum: 1, example: 9, description: "ID of an active user whose global role is Reviewer." } } },
+      MentorSubstitutionRequest: { type: "object", required: ["MentorId"], properties: { MentorId: { type: "integer", minimum: 1, example: 7, description: "ID of an active user whose global role is Mentor. It cannot be the primary mentor of the class." }, MeetingId: { type: "integer", minimum: 1, nullable: true, example: 20, description: "Optional meeting inside the URL class. Omit this field for a class-wide substitution." }, reason: { type: "string", maxLength: 2000, example: "Primary mentor is unavailable for the final presentation." }, startAt: { type: "string", format: "date-time", example: "2026-11-16T12:00:00.000Z", description: "Defaults to the current server time when omitted." }, endAt: { type: "string", format: "date-time", nullable: true, example: "2026-11-16T15:00:00.000Z", description: "Optional end of the active period. Must be after startAt." } } },
+      MentorSubstitutionUpdateRequest: { type: "object", properties: { reason: { type: "string", maxLength: 2000 }, startAt: { type: "string", format: "date-time" }, endAt: { type: "string", format: "date-time", nullable: true }, status: { type: "string", enum: ["Active", "Ended", "Cancelled"] } } },
       ProfileRequest: { type: "object", properties: { phone: { type: "string" }, address: { type: "string" }, city: { type: "string" }, country: { type: "string" }, background: { type: "string" } } },
       ClassRequest: { type: "object", required: ["code", "name"], properties: { code: { type: "string", example: "FS-2026-01" }, name: { type: "string" }, description: { type: "string" }, category: { type: "string" }, level: { type: "string" }, MentorId: { type: "integer" }, startDate: { type: "string", format: "date-time" }, endDate: { type: "string", format: "date-time" }, status: { type: "string" }, imageUrl: { type: "string", format: "uri" } } },
+      BlueprintBatchRequest: { type: "object", required: ["CourseBlueprintId", "code", "name", "startDate", "meetingDays", "startHour"], properties: { CourseBlueprintId: { type: "integer", minimum: 1 }, code: { type: "string", example: "FS-B12" }, name: { type: "string", example: "Full Stack Batch 12" }, MentorId: { type: "integer" }, startDate: { type: "string", format: "date", example: "2026-11-02" }, endDate: { type: "string", format: "date" }, meetingDays: { type: "array", minItems: 1, items: { type: "integer", minimum: 0, maximum: 6 }, example: [2, 4], description: "JavaScript weekdays: 0 Sunday through 6 Saturday." }, startHour: { type: "string", example: "19:00" }, finishHour: { type: "string", example: "21:00" }, deliveryMode: { type: "string", enum: ["Online", "Offline", "Blended"] }, location: { type: "string" }, meetingUrl: { type: "string", format: "uri" } } },
+      CourseBlueprintRequest: { type: "object", required: ["code", "name"], properties: { code: { type: "string", example: "FS-WEB-FOUNDATIONS" }, name: { type: "string" }, description: { type: "string" }, category: { type: "string" }, level: { type: "string" }, durationWeeks: { type: "integer", minimum: 1 }, status: { type: "string", enum: ["Draft", "Published", "Archived"] } } },
+      BlueprintMeetingRequest: { type: "object", required: ["title"], properties: { sequence: { type: "integer", minimum: 1, description: "Optional explicit meeting order." }, title: { type: "string" }, description: { type: "string" }, learningObjectives: { type: "string" }, durationMinutes: { type: "integer", minimum: 1 } } },
+      BlueprintMaterialRequest: { type: "object", required: ["name"], properties: { name: { type: "string" }, description: { type: "string" }, type: { type: "string" }, fileUrl: { type: "string", format: "uri" }, sortOrder: { type: "integer", minimum: 1 } } },
+      BlueprintTaskRequest: { type: "object", required: ["name"], properties: { name: { type: "string" }, description: { type: "string" }, dueOffsetDays: { type: "integer", minimum: 0 }, maxScore: { type: "integer", minimum: 0 }, status: { type: "string" }, fileUrl: { type: "string", format: "uri" }, sortOrder: { type: "integer", minimum: 1 } } },
       MeetingRequest: { type: "object", required: ["ClassId", "name", "meetingDate"], properties: { ClassId: { type: "integer" }, meetingNumber: { type: "integer" }, name: { type: "string" }, description: { type: "string" }, meetingDate: { type: "string", format: "date-time" }, startHour: { type: "string", example: "19:00" }, finishHour: { type: "string", example: "21:00" }, imageUrl: { type: "string", format: "uri" } } },
       TaskRequest: { type: "object", properties: { ClassId: { type: "integer" }, MeetingId: { type: "integer" }, name: { type: "string" }, description: { type: "string" }, dueDate: { type: "string", format: "date-time" }, maxScore: { type: "number" }, status: { type: "string" }, fileUrl: { type: "string", format: "uri" }, file: { type: "string", format: "binary", description: "Use multipart/form-data when uploading a file." } } },
       ResourceRequest: { type: "object", properties: { ClassId: { type: "integer" }, MeetingId: { type: "integer" }, name: { type: "string" }, description: { type: "string" }, fileUrl: { type: "string", format: "uri" }, file: { type: "string", format: "binary" } } },

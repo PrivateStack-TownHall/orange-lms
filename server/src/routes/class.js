@@ -8,7 +8,19 @@ router.get("/", authorization("class", "read"), ClassController.getAll);
 
 router.post("/", authorization("class", "create"), ClassController.create);
 
+router.post(
+  "/from-blueprint",
+  authorization("class", "create"),
+  ClassController.createFromBlueprint,
+);
+
 router.get("/:id", authorization("class", "read"), ClassController.getById);
+
+router.get(
+  "/:id/grading-matrix",
+  authorization("task", "review"),
+  ClassController.getGradingMatrix,
+);
 
 router.put("/:id", authorization("class", "update"), ClassController.update);
 
@@ -41,6 +53,30 @@ router.post(
   "/:id/assign-reviewer",
   authorization("class", "update"),
   ClassController.assignReviewer,
+);
+
+router.get(
+  "/:id/mentor-substitutions",
+  authorization("class", "read"),
+  ClassController.getMentorSubstitutions,
+);
+
+router.post(
+  "/:id/mentor-substitutions",
+  authorization("class", "update"),
+  ClassController.createMentorSubstitution,
+);
+
+router.put(
+  "/:id/mentor-substitutions/:assignmentId",
+  authorization("class", "update"),
+  ClassController.updateMentorSubstitution,
+);
+
+router.delete(
+  "/:id/mentor-substitutions/:assignmentId",
+  authorization("class", "update"),
+  ClassController.cancelMentorSubstitution,
 );
 
 router.delete(

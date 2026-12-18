@@ -28,6 +28,8 @@ const AuditLogController = require("./AuditLogController");
 const UserActivityController = require("./UserActivityController");
 const ReportsController = require("./ReportsController");
 const CalendarController = require("./CalendarController");
+const CourseBlueprintController = require("./CourseBlueprintController");
+const AiController = require("./AiController");
 
 module.exports = {
   AuthController,
@@ -57,4 +59,6 @@ module.exports = {
   UserActivityController,
   ReportsController,
   CalendarController,
+  CourseBlueprintController,
+  AiController,
 };

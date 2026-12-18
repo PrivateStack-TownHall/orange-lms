@@ -1,6 +1,20 @@
-const { classService, classUserService } = require("../services");
+const {
+  classService,
+  classUserService,
+  mentorSubstitutionService,
+  gradingMatrixService,
+} = require("../services");
 
 class ClassController {
+  static async getGradingMatrix(req, res, next) {
+    try {
+      const matrix = await gradingMatrixService.findByClass(req.params.id, req.user);
+      res.json(matrix);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   static async getAll(req, res, next) {
     try {
       const classes = await classService.getAll(req.user);
@@ -22,6 +36,15 @@ class ClassController {
   static async create(req, res, next) {
     try {
       const cls = await classService.create(req.body, req.user, req.meta);
+      res.status(201).json(cls);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async createFromBlueprint(req, res, next) {
+    try {
+      const cls = await classService.createFromBlueprint(req.body, req.user, req.meta);
       res.status(201).json(cls);
     } catch (err) {
       next(err);
@@ -177,6 +200,61 @@ class ClassController {
       await classService.assertCanAccess(req.params.id, req.user);
       const reviewers = await classUserService.getReviewers(req.params.id);
       res.json(reviewers);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getMentorSubstitutions(req, res, next) {
+    try {
+      const substitutions = await mentorSubstitutionService.findAll(
+        req.params.id,
+        req.user,
+      );
+      res.json(substitutions);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async createMentorSubstitution(req, res, next) {
+    try {
+      const substitution = await mentorSubstitutionService.create(
+        req.params.id,
+        req.body,
+        req.user,
+        req.meta,
+      );
+      res.status(201).json(substitution);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async updateMentorSubstitution(req, res, next) {
+    try {
+      const substitution = await mentorSubstitutionService.update(
+        req.params.id,
+        req.params.assignmentId,
+        req.body,
+        req.user,
+        req.meta,
+      );
+      res.json(substitution);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async cancelMentorSubstitution(req, res, next) {
+    try {
+      const substitution = await mentorSubstitutionService.cancel(
+        req.params.id,
+        req.params.assignmentId,
+        req.user,
+        req.meta,
+      );
+      res.json(substitution);
     } catch (err) {
       next(err);
     }
