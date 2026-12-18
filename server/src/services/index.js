@@ -32,6 +32,7 @@ const reportsService = require("./reports.service");
 const calendarService = require("./calendar.service");
 const courseBlueprintService = require("./courseBlueprint.service");
 const mentorSubstitutionService = require("./mentorSubstitution.service");
+const gradingMatrixService = require("./gradingMatrix.service");
 
 module.exports = {
   authService,
@@ -66,4 +67,5 @@ module.exports = {
   calendarService,
   courseBlueprintService,
   mentorSubstitutionService,
+  gradingMatrixService,
 };

@@ -2,6 +2,7 @@ const request = require("supertest");
 const app = require("../src/app");
 
 const protectedOperations = [
+  ["get", "/api/classes/1/grading-matrix"],
   ["post", "/api/ai/meetings/1/task-draft"], ["post", "/api/ai/tasks/1/rubric-draft"], ["post", "/api/ai/submissions/1/feedback-draft"],
   ["get", "/api/ai/classes/1/performance"], ["get", "/api/ai/classes/1/recommendations"],
   ["get", "/api/auth/me"], ["post", "/api/auth/logout"],

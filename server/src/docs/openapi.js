@@ -161,6 +161,9 @@ const paths = {
     post: protectedOperation({ summary: "Create batch from course blueprint", description: "Creates a Class batch from a published Course Blueprint, generates its Meetings on selected weekdays, and clones the blueprint Materials and Tasks. Owner and Admin only.", requestBody: body("BlueprintBatchRequest"), status: 201, responseSchema: schema("Class") }),
   },
   "/classes/{id}": crudById("ClassRequest", "class", "Class"),
+  "/classes/{id}/grading-matrix": {
+    get: protectedOperation({ summary: "Get class grading matrix", description: "Returns one row per enrolled mentee with task columns ordered by Meeting number. Owner, Admin, assigned Mentor and active Reviewer only; meeting-specific substitute mentors see only assigned meetings. Latest submission by ID is used; draft and missing grades return null. Existing assessment endpoints handle grading.", parameters: [id()], responseSchema: schema("GradingMatrix") }),
+  },
   "/classes/{id}/enrollMentee": {
     post: protectedOperation({ summary: "Enroll one mentee", description: "Enrolls one mentee in a class.", parameters: [id()], requestBody: body("EnrollmentRequest") }),
   },
@@ -444,6 +447,31 @@ module.exports = {
       MentorSubstitution: { type: "object", required: ["id", "ClassId", "MentorId", "assignedBy", "startAt", "status"], properties: { id: { type: "integer", example: 42 }, ClassId: { type: "integer", example: 12 }, MeetingId: { type: "integer", nullable: true, example: 20, description: "Null means this assignment applies to every meeting in the class." }, MentorId: { type: "integer", example: 7 }, assignedBy: { type: "integer", example: 2 }, reason: { type: "string", nullable: true, example: "Primary mentor is unavailable for the final presentation." }, startAt: { type: "string", format: "date-time", example: "2026-11-16T12:00:00.000Z" }, endAt: { type: "string", format: "date-time", nullable: true, example: "2026-11-16T15:00:00.000Z" }, status: { type: "string", enum: ["Active", "Ended", "Cancelled"], example: "Active" }, mentor: { $ref: "#/components/schemas/User" }, meeting: { $ref: "#/components/schemas/Meeting" }, assigner: { $ref: "#/components/schemas/User" } } },
       Class: { type: "object", properties: { id: { type: "integer", example: 12 }, code: { type: "string", example: "FS-2026-01" }, name: { type: "string", example: "Full Stack Web Development" }, description: { type: "string" }, category: { type: "string" }, level: { type: "string" }, MentorId: { type: "integer" }, startDate: { type: "string", format: "date-time" }, endDate: { type: "string", format: "date-time" }, status: { type: "string", example: "Active" } } },
       ClassList: { type: "array", items: { $ref: "#/components/schemas/Class" } },
+      GradingMatrix: {
+        type: "object",
+        properties: {
+          class: { type: "object", properties: { id: { type: "integer", example: 12 }, name: { type: "string", example: "Web Development" }, code: { type: "string", example: "WEB-12" } } },
+          meetings: { type: "array", items: { type: "object", properties: { id: { type: "integer" }, meetingNumber: { type: "integer" }, name: { type: "string" } } } },
+          tasks: { type: "array", items: { type: "object", properties: { id: { type: "integer" }, MeetingId: { type: "integer" }, name: { type: "string" }, dueDate: { type: "string", format: "date-time", nullable: true }, maxScore: { type: "number" }, status: { type: "string" } } } },
+          rows: { type: "array", items: {
+            type: "object",
+            properties: {
+              mentee: { type: "object", properties: { id: { type: "integer" }, name: { type: "string" }, email: { type: "string", format: "email" } } },
+              submittedCount: { type: "integer", example: 2 },
+              gradedCount: { type: "integer", example: 1 },
+              cells: { type: "array", items: schema("GradingMatrixCell") },
+            },
+          } },
+        },
+      },
+      GradingMatrixCell: { type: "object", properties: {
+        TaskId: { type: "integer", example: 31 },
+        TaskSubmissionId: { type: "integer", nullable: true, example: 50 },
+        AssessmentResultId: { type: "integer", nullable: true, example: 60 },
+        status: { type: "string", example: "Graded", description: "Submission status or Not Submitted." },
+        score: { type: "number", nullable: true, example: 85 },
+        submittedAt: { type: "string", format: "date-time", nullable: true },
+      } },
       AiPublicTopic: { type: "object", required: ["topic", "confirmExternalProcessing"], properties: { topic: { type: "string", maxLength: 500, example: "Semantic HTML", description: "Public, non-sensitive topic only. Do not include student or confidential data." }, confirmExternalProcessing: { type: "boolean", enum: [true], example: true } } },
       AiTaskDraft: { type: "object", properties: { requiresApproval: { type: "boolean", example: true }, name: { type: "string" }, description: { type: "string" } } },
       AiRubricDraft: { type: "object", properties: { requiresApproval: { type: "boolean", example: true }, criteria: { type: "array", items: { type: "object", properties: { title: { type: "string" }, description: { type: "string" }, percentage: { type: "integer", minimum: 1, maximum: 100 }, order: { type: "integer" } } } } } },
