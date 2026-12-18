@@ -29,6 +29,7 @@ const UserActivityController = require("./UserActivityController");
 const ReportsController = require("./ReportsController");
 const CalendarController = require("./CalendarController");
 const CourseBlueprintController = require("./CourseBlueprintController");
+const AiController = require("./AiController");
 
 module.exports = {
   AuthController,
@@ -59,4 +60,5 @@ module.exports = {
   ReportsController,
   CalendarController,
   CourseBlueprintController,
+  AiController,
 };
