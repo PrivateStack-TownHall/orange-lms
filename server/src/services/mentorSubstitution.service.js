@@ -254,6 +254,7 @@ class MentorSubstitutionService {
 
   static async assertCanReadAssignments(ClassId, currentUser) {
     if ([ROLES.OWNER, ROLES.ADMIN].includes(currentUser?.role)) return;
+    if (currentUser?.role !== ROLES.MENTOR) throw new Error("Permission denied");
     await this.assertCanAccess({ ClassId, currentUser });
   }
 

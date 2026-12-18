@@ -61,6 +61,18 @@ describe("automatic reminders", () => {
     expect(mockModels.Notification.create).not.toHaveBeenCalled();
   });
 
+  it("deduplicates overlapping class and meeting substitute assignments", async () => {
+    mockModels.MentorSubstitution.findAll.mockResolvedValue([
+      { ClassId: 1, MeetingId: null, MentorId: 6 },
+      { ClassId: 1, MeetingId: 10, MentorId: 6 },
+      { ClassId: 99, MeetingId: 10, MentorId: 7 },
+    ]);
+    expect(await service.run(now)).toBe(8);
+    const notifications = mockModels.Notification.create.mock.calls.map(([payload]) => payload);
+    expect(notifications.filter((n) => n.UserId === 6)).toHaveLength(2);
+    expect(notifications.some((n) => n.UserId === 7)).toBe(false);
+  });
+
   it("uses a single transaction for claim and notification and propagates failure", async () => {
     mockModels.Notification.create.mockRejectedValue(new Error("database failure"));
     await expect(service.deliver("meeting", "10:123", [3, 3], {})).rejects.toThrow("database failure");

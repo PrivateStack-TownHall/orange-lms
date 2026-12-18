@@ -81,10 +81,25 @@ class ReminderService {
     });
     const roles = new Map(activeUsers.map((user) => [user.id, user.role]));
     const ownerMentors = new Map(classes.map((cls) => [cls.id, cls.MentorId]));
-    const memberIds = (ClassId, role) => members.filter((m) => m.ClassId === ClassId && m.roleInClass === role && roles.get(m.UserId) === role).map((m) => m.UserId);
+    const membersByRole = new Map();
+    for (const member of members) {
+      if (roles.get(member.UserId) !== member.roleInClass) continue;
+      const key = `${member.ClassId}:${member.roleInClass}`;
+      if (!membersByRole.has(key)) membersByRole.set(key, new Set());
+      membersByRole.get(key).add(member.UserId);
+    }
+    const substitutesByScope = new Map();
+    for (const substitute of substitutes) {
+      if (roles.get(substitute.MentorId) !== "Mentor") continue;
+      const key = `${substitute.ClassId}:${substitute.MeetingId || "all"}`;
+      if (!substitutesByScope.has(key)) substitutesByScope.set(key, new Set());
+      substitutesByScope.get(key).add(substitute.MentorId);
+    }
+    const memberIds = (ClassId, role) => [...(membersByRole.get(`${ClassId}:${role}`) || [])];
     const mentorIds = (ClassId, MeetingId) => [
       ownerMentors.get(ClassId),
-      ...substitutes.filter((s) => s.ClassId === ClassId && (!s.MeetingId || s.MeetingId === MeetingId)).map((s) => s.MentorId),
+      ...(substitutesByScope.get(`${ClassId}:all`) || []),
+      ...(substitutesByScope.get(`${ClassId}:${MeetingId}`) || []),
     ].filter((id) => roles.get(id) === "Mentor");
 
     const submitted = tasks.length ? await TaskSubmission.findAll({
@@ -115,7 +130,7 @@ class ReminderService {
     }
     for (const submission of pending) {
       const task = submission.Task;
-      if (!memberIds(task.ClassId, "Mentee").includes(submission.UserId)) continue;
+      if (!membersByRole.get(`${task.ClassId}:Mentee`)?.has(submission.UserId)) continue;
       sent += await this.deliver("grading", submission.id, [
         ...mentorIds(task.ClassId, task.MeetingId), ...memberIds(task.ClassId, "Reviewer"),
       ], {

@@ -445,7 +445,7 @@ class ClassService {
 
         for (const task of blueprintMeeting.tasks || []) {
           const dueDate = new Date(meetingDate);
-          dueDate.setDate(dueDate.getDate() + Number(task.dueOffsetDays || 0));
+          dueDate.setUTCDate(dueDate.getUTCDate() + Number(task.dueOffsetDays || 0));
           await Task.create({
             ClassId: batch.id,
             MeetingId: generatedMeeting.id,

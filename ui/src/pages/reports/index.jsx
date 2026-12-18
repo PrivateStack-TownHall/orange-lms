@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Award,
@@ -29,7 +29,6 @@ import {
 import PageHeader from "@/components/ui/page/PageHeader";
 import LoadingPage from "@/components/ui/loading/LoadingPage";
 import StatsGrid from "@/components/ui/cards/StatsGrid";
-import ClassService from "@/services/modules/class.service";
 import ReportsService from "@/services/modules/reports.service";
 import useBreadcrumbs from "@/hooks/useBreadcrumbs";
 
@@ -62,51 +61,50 @@ const Reports = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const requestId = useRef(0);
 
-  const loadDashboard = useCallback(async (params, isRefresh = false) => {
-    setError("");
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-
-    try {
-      const requestParams = Object.fromEntries(
-        Object.entries(params).filter(([, value]) => value && value !== "All"),
-      );
-      const response = await ReportsService.getDashboard(requestParams);
+  const loadDashboard = useCallback((params) => {
+    const id = ++requestId.current;
+    const requestParams = Object.fromEntries(
+      Object.entries(params).filter(([, value]) => value && value !== "All"),
+    );
+    return ReportsService.getDashboard(requestParams).then((response) => {
+      if (id !== requestId.current) return;
       setData(response.data);
-    } catch (requestError) {
-      setError(requestError.message || "Analytics data could not be loaded.");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+      if (!Object.keys(requestParams).length) {
+        setClasses(response.data.classPerformance || []);
+      }
+    }).catch((requestError) => {
+      if (id === requestId.current) setError(requestError.message || "Analytics data could not be loaded.");
+    }).finally(() => {
+      if (id === requestId.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    });
   }, []);
 
   useEffect(() => {
-    const loadInitialData = async () => {
-      const [, classesResult] = await Promise.allSettled([
-        loadDashboard(initialFilters),
-        ClassService.getAll(),
-      ]);
-
-      if (classesResult.status === "fulfilled") {
-        setClasses(classesResult.value.data || []);
-      }
-    };
-
-    loadInitialData();
+    loadDashboard(initialFilters);
+    return () => { requestId.current += 1; };
   }, [loadDashboard]);
+
+  const refreshDashboard = (params) => {
+    setError("");
+    setRefreshing(true);
+    loadDashboard(params);
+  };
 
   const submitFilters = (event) => {
     event.preventDefault();
     setAppliedFilters(filters);
-    loadDashboard(filters, true);
+    refreshDashboard(filters);
   };
 
   const resetFilters = () => {
     setFilters(initialFilters);
     setAppliedFilters(initialFilters);
-    loadDashboard(initialFilters, true);
+    refreshDashboard(initialFilters);
   };
 
   const stats = useMemo(() => {
@@ -137,7 +135,7 @@ const Reports = () => {
         actions={(
           <button
             type="button"
-            onClick={() => loadDashboard(appliedFilters, true)}
+            onClick={() => refreshDashboard(appliedFilters)}
             disabled={refreshing}
             title="Refresh analytics"
             className="inline-flex h-9 items-center justify-center rounded-sm border border-gray-300 bg-[var(--color-surface)] px-3 text-sm font-medium text-[var(--color-text)] transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
@@ -160,7 +158,7 @@ const Reports = () => {
           <label className="block">
             <span className="mb-1.5 block text-xs font-medium text-[var(--color-text-muted)]">Status</span>
             <select value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))} className="h-10 w-full rounded-sm border border-gray-300 bg-[var(--color-surface)] px-3 text-sm outline-none focus:border-orange-500">
-              <option value="All">All statuses</option><option value="Active">Active</option><option value="Completed">Completed</option><option value="Archived">Archived</option>
+              <option value="All">All statuses</option><option value="Active">Active</option><option value="Draft">Draft</option><option value="Completed">Completed</option><option value="Archived">Archived</option>
             </select>
           </label>
           <label className="block">
@@ -182,7 +180,7 @@ const Reports = () => {
         <Panel>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-3"><AlertTriangle size={20} className="mt-0.5 text-red-600" /><div><h2 className="text-sm font-semibold text-[var(--color-text)]">Analytics unavailable</h2><p className="mt-1 text-sm text-[var(--color-text-muted)]">{error}</p></div></div>
-            <button type="button" onClick={() => loadDashboard(appliedFilters, true)} className="rounded-sm border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">Try again</button>
+            <button type="button" onClick={() => refreshDashboard(appliedFilters)} className="rounded-sm border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">Try again</button>
           </div>
         </Panel>
       ) : data ? (
