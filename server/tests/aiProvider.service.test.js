@@ -26,3 +26,16 @@ test("provider errors are sanitized", async () => {
   fetch.mockRejectedValue(new Error("secret details"));
   await expect(provider.generate("task", "draft", {}, { id: 3 })).rejects.toMatchObject({ status: 502, message: "AI provider could not generate a response" });
 });
+
+test("Swagger documents AI generation failures", () => {
+  const openapi = require("../src/docs/openapi");
+  for (const path of ["/ai/meetings/{id}/task-draft", "/ai/tasks/{id}/rubric-draft"]) {
+    const operation = openapi.paths[path].post;
+    expect(operation.tags).toEqual(["AI Assistance"]);
+    for (const status of [429, 502, 503]) {
+      expect(operation.responses[status].content["application/json"].schema).toEqual({
+        $ref: "#/components/schemas/ErrorResponse",
+      });
+    }
+  }
+});

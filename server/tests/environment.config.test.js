@@ -33,4 +33,12 @@ describe("environment configuration", () => {
     process.env.NODE_ENV = "unknown";
     expect(() => require("../src/config/config")).toThrow("Unsupported NODE_ENV");
   });
+
+  it("has no duplicate database script definitions", () => {
+    const fs = require("fs");
+    const source = fs.readFileSync(path.resolve(__dirname, "../package.json"), "utf8");
+    for (const name of ["db:create", "db:migrate", "db:seed", "db:seed:undo"]) {
+      expect(source.match(new RegExp(`"${name}"\\s*:`, "g"))).toHaveLength(1);
+    }
+  });
 });

@@ -1,4 +1,6 @@
-const { ClassUser, Meeting, Task, TaskSubmission, Class, AssessmentResult, Attendance } = require("../models");
+const {
+  ClassUser, Meeting, Task, TaskSubmission, Class, AssessmentResult, Attendance,
+} = require("../models");
 const { Op } = require("sequelize");
 const ROLES = require("../constants/roles");
 const mentorScope = require("./mentorSubstitution.service");
@@ -6,13 +8,17 @@ const provider = require("./aiProvider.service");
 
 const staff = [ROLES.OWNER, ROLES.ADMIN, ROLES.MENTOR];
 const text = (value) => typeof value === "string" && value.trim().length > 0 && value.length <= 4000;
-const invalid = () => { throw provider.failure("Invalid AI output", 502); };
+const invalid = () => {
+  throw provider.failure("Invalid AI output", 502);
+};
 const draft = (data) => ({ requiresApproval: true, ...data });
 
 class AiService {
   static async scope(ClassId, MeetingId, user, roles) {
     if (!roles.includes(user?.role)) throw new Error("Permission denied");
-    if (user.role === ROLES.MENTOR) await mentorScope.assertCanAccess({ ClassId, MeetingId, currentUser: user });
+    if (user.role === ROLES.MENTOR) {
+      await mentorScope.assertCanAccess({ ClassId, MeetingId, currentUser: user });
+    }
     if ([ROLES.REVIEWER, ROLES.MENTEE].includes(user.role)) {
       const assignment = await ClassUser.findOne({ where: { ClassId, UserId: user.id, roleInClass: user.role, status: "Active" } });
       if (!assignment) throw new Error("Permission denied");
@@ -64,14 +70,19 @@ class AiService {
     if (!cls) throw new Error("Class not found");
     await this.scope(cls.id, undefined, user, personal ? [ROLES.MENTEE] : staff);
     const members = await ClassUser.findAll({
-      where: { ClassId: cls.id, roleInClass: "Mentee", status: "Active", ...(personal ? { UserId: user.id } : {}) },
+      where: {
+        ClassId: cls.id,
+        roleInClass: ROLES.MENTEE,
+        status: "Active",
+        ...(personal ? { UserId: user.id } : {}),
+      },
       attributes: ["UserId"],
     });
     const ids = [...new Set(members.map((m) => m.UserId))];
     const now = new Date();
     const [meetings, tasks] = await Promise.all([
       Meeting.findAll({ where: { ClassId: cls.id, meetingDate: { [Op.lt]: now } }, attributes: ["id"] }),
-      Task.findAll({ where: { ClassId: cls.id, status: "Published", dueDate: { [Op.lte]: now } }, attributes: ["id", "maxScore"] }),
+      Task.findAll({ where: { ClassId: cls.id, status: "Published", dueDate: { [Op.lte]: now } }, attributes: ["id"] }),
     ]);
     const [attendance, submissions] = await Promise.all([
       Attendance.findAll({ where: { MeetingId: meetings.map((m) => m.id), UserId: ids }, attributes: ["MeetingId", "UserId", "status"] }),

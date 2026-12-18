@@ -401,6 +401,7 @@ Object.assign(paths, {
 });
 
 const tagForPath = (path) => {
+  if (path.startsWith("/ai/")) return "AI Assistance";
   if (path === "/" || path.startsWith("/auth")) return "Authentication";
   if (path.startsWith("/users") || path.startsWith("/mentors") || path.startsWith("/mentees")) return "Users";
   if (path.startsWith("/classes")) return "Classes";
@@ -412,6 +413,13 @@ const tagForPath = (path) => {
 Object.entries(paths).forEach(([path, pathItem]) => {
   Object.values(pathItem).forEach((operation) => {
     operation.tags = [tagForPath(path)];
+    if (path.endsWith("/task-draft") || path.endsWith("/rubric-draft")) {
+      Object.assign(operation.responses, {
+        429: { description: "AI request limit exceeded", ...json(schema("ErrorResponse")) },
+        502: { description: "AI provider failed or returned invalid output", ...json(schema("ErrorResponse")) },
+        503: { description: "AI provider disabled or not configured", ...json(schema("ErrorResponse")) },
+      });
+    }
   });
 });
 
@@ -426,6 +434,7 @@ module.exports = {
   tags: [
     { name: "Authentication" }, { name: "Users" }, { name: "Classes" },
     { name: "Learning" }, { name: "Assessment" }, { name: "Operations" },
+    { name: "AI Assistance" },
   ],
   paths,
   components: {
