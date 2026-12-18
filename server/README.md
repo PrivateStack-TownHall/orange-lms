@@ -53,6 +53,44 @@ using `PORT=5000` and exposes endpoints below `/api`.
 
 Production uses `DATABASE_URL` with PostgreSQL SSL, suitable for Supabase.
 
+### Environment selection
+
+| Command | Environment files (highest priority first) |
+| --- | --- |
+| `npm run dev` / `npm run start:dev` | `.env.development`, `.env` |
+| `npm run dev:local` | `.env.local`, `.env.development`, `.env` |
+| `npm test` | `.env.test` |
+| `npm start` | `.env.production` |
+
+Environment variables supplied by the shell or hosting provider override files.
+Development inherits missing keys from the existing `.env`; test and production
+never fall back to development credentials. Set AI credentials in the selected
+environment file or in the hosting environment. Empty values take precedence
+over fallback values. Keep all actual environment files private.
+
+Database scripts use development by default. Use `db:create:test`,
+`db:migrate:test`, and `db:seed:test` for the test database;
+`db:migrate:local` for local overrides or `db:migrate:prod` for production.
+
+## V5 AI assistance
+
+AI task and rubric drafts use the OpenAI Responses API. Set
+`AI_ENABLED=true`, `AI_MODEL` to a model available in your project, and
+`OPENAI_API_KEY` on the server only. It is disabled by default.
+
+The two generation endpoints require a public topic (maximum 500 characters)
+and explicit confirmation of external processing. Never include student data,
+private course material or credentials. No stored LMS data is sent to the provider.
+Feedback drafts and performance/recommendations use local templates and rules,
+not an external model. Results are advisory and never persisted automatically.
+
+All routes require a bearer token and resource-level authorization. See
+`/api/docs` for request and response schemas. Provider calls have a 30-second
+timeout, 2,000 output-token limit and per-process limits of five requests per
+user and 30 total per minute. Configure provider-side spending limits as well.
+Disabled/unconfigured generation returns 503, failures return 502, and rate
+limits return 429. No database migration is required.
+
 ## Commands
 
 | Command | Purpose |

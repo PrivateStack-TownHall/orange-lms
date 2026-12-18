@@ -1,4 +1,22 @@
-require("dotenv").config({ quiet: process.env.NODE_ENV === "test" });
+const path = require("path");
+const dotenv = require("dotenv");
+
+const environment = process.env.NODE_ENV || "development";
+if (!["development", "test", "production"].includes(environment)) {
+  throw new Error("Unsupported NODE_ENV");
+}
+process.env.NODE_ENV = environment;
+
+const root = path.resolve(__dirname, "../..");
+const files = environment === "development"
+  ? [
+    ...(process.env.ENV_LOCAL === "true" ? [".env.local"] : []),
+    ".env.development",
+    ".env",
+  ]
+  : [`.env.${environment}`];
+
+dotenv.config({ path: files.map((file) => path.join(root, file)), quiet: true });
 
 const isSslEnabled = process.env.DB_SSL === "true";
 
@@ -35,11 +53,10 @@ module.exports = {
     ...sslOptions,
   },
   production: {
-    use_env_variable: "DATABASE_URL", // ← langsung hardcode, tidak perlu kondisional
+    use_env_variable: "DATABASE_URL",
     dialect: "postgres",
     logging: false,
     dialectOptions: {
-      // ← tidak pakai sslOptions spread, langsung hardcode SSL
       ssl: {
         require: true,
         rejectUnauthorized: false,
